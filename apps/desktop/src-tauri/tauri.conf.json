@@ -34,6 +34,12 @@
     ],
     "icon": [
       "icons/veil-logo.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/veil-logo.ico",
+        "uninstallerIcon": "icons/veil-logo.ico"
+      }
+    }
   }
 }
