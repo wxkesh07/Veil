@@ -8,7 +8,9 @@ On Windows, use Rust stable MSVC, Visual Studio C++ Build Tools, Node and pnpm f
 
 For the desktop application run `scripts/package.ps1`. The generated installer is under `apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`. Run `scripts/test.ps1`, `scripts/audit.ps1` and `scripts/benchmark.ps1` to reproduce engineering checks.
 
-![Veil identity setup in the Windows release build](docs/screenshots/identity.jpg)
+Download the Windows installer and two-device verification kit from [GitHub releases](https://github.com/wxkesh07/Veil/releases). See [LAN verification](docs/LAN_VERIFICATION.md) for the test procedure and paired report instructions.
+
+![Veil identity setup with the updated logo](docs/screenshots/identity-logo.jpg)
 
 ![Verified authenticated exchange in the Windows release build](docs/screenshots/messaging.jpg)
 

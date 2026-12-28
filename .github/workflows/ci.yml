@@ -19,6 +19,15 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Parse LAN PowerShell scripts
+        shell: powershell
+        run: |
+          foreach ($path in @('scripts/Verify-Veil-LAN.ps1','scripts/Merge-Veil-LANReports.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
   desktop:
     runs-on: windows-latest
     defaults:
