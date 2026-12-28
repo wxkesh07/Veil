@@ -5,5 +5,5 @@
 - File transfer uses bounded chunks, a 1 GiB limit, SHA-256 validation and no-clobber persistence. A process crash may leave an incomplete temporary file. User-selected output directories are trusted.
 - Physical two-device LAN testing requires a second machine.
 - Selected NIST ACVP key generation, encapsulation, decapsulation and signature verification cases passed. Full algorithm validation and independent protocol interoperability remain outstanding.
-- Local sanitizer fuzzing is blocked by missing Windows ASAN runtime and coverage-linker symbols. Ubuntu WSL lacks Rust/Clang. A Linux CI fuzz job is configured and remains unexecuted.
+- Local sanitizer fuzzing is blocked by missing Windows ASAN runtime and coverage-linker symbols. Ubuntu WSL lacks Rust/Clang. Linux CI completed the 30-second AddressSanitizer fuzz run successfully (2,174,106 executions). Longer campaigns remain future work.
 - See [release gate](../reports/RELEASE_GATE.md) for verified and blocked requirements.

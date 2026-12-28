@@ -20,3 +20,7 @@
 | Unsanitized diagnostic probe | Failed link LNK1120 (__stop___sancov_pcs and related coverage symbols) |
 
 Initial GNU compiler selection failed due to PATH and missing dlltool. Explicit MSVC PATH, RUSTC and RUSTDOC resolved it. Cargo Deny initially rejected local wildcard dependencies; exact local constraints fixed this. The P-256 benchmark initially introduced RUSTSEC-2026-0387; the updated baseline resolved it.
+
+## GitHub Actions evidence
+
+Commit cb7c745 passed [Windows CI](https://github.com/wxkesh07/Veil/actions/runs/52328392994) (Rust tests, fmt, Clippy, frontend and desktop check) and [dependency/security/fuzz checks](https://github.com/wxkesh07/Veil/actions/runs/52328392977) (Cargo Audit, Cargo Deny and AddressSanitizer wire fuzzing). Fuzzing completed 2,174,106 executions in 31 seconds without reported crashes. Initial checkout failed because the CI repository was initialized without its SHA-256 object format; exact commit checkout resolved it. The initial fuzz job then selected stable Rust; explicitly selecting nightly resolved this without removing sanitizers.

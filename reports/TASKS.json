@@ -242,7 +242,7 @@
       "Property tests pass",
       "Fuzz harness runs under supported environment"
     ],
-    "status": "BLOCKED",
+    "status": "VERIFIED",
     "implementation_files": [
       "crates/veil-core/tests/transfer_failures.rs",
       "crates/veil-protocol/tests/negative.rs",
@@ -252,16 +252,17 @@
     ],
     "verification_commands": [
       "cargo test --workspace",
-      "cargo fuzz run wire -- -max_total_time=10"
+      "cargo +nightly fuzz run wire -- -max_total_time=30"
     ],
     "actual_verification_results": [
       "Final locked MSVC workspace passed 13 tests including negative integration, four conformance tests and two property tests; formatting and Clippy passed",
-      "Nightly sanitizer fuzz blocked by missing ASAN runtime; unsanitized coverage probe failed unresolved coverage symbols; WSL Ubuntu lacks Rust and Clang"
+      "Nightly sanitizer fuzz blocked by missing ASAN runtime; unsanitized coverage probe failed unresolved coverage symbols; WSL Ubuntu lacks Rust and Clang",
+      "GitHub Ubuntu nightly ASAN fuzz job passed 2,174,106 executions in 31 seconds; https://github.com/wxkesh07/Veil/actions/runs/52328392977"
     ],
     "remaining_limitations": [
-      "Linux CI fuzz run pending"
+      "Local Windows ASAN linking unavailable; longer fuzz campaigns remain future work"
     ],
-    "verified_acceptance_criteria": 2
+    "verified_acceptance_criteria": 3
   },
   {
     "id": "V-10",

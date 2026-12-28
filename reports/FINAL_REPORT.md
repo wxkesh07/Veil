@@ -23,6 +23,10 @@ Run [doctor](../scripts/doctor.ps1), [test](../scripts/test.ps1), [audit](../scr
 
 ## Unresolved gates and future work
 
-Physical two-device LAN verification requires a second computer. Sanitizer-based fuzzing could not link on Windows; run the configured Linux fuzz job on a supported toolchain. The installer was produced but full installation and uninstall lifecycle were not exercised, and the installer is unsigned. Independently validated interoperability, broader algorithm conformance, persistent peer management, concurrent keyring creation protections, resumable transfers and independent cryptographic review remain future work. See [limitations](../docs/LIMITATIONS.md), [audit](AUDIT.md), [test evidence](TEST_RESULTS.md) and [release gate](RELEASE_GATE.md).
+Physical two-device LAN verification requires a second computer. Sanitizer-based fuzzing could not link on Windows, but Linux CI passed 2,174,106 executions in 31 seconds. The installer was produced but full installation and uninstall lifecycle were not exercised, and the installer is unsigned. Independently validated interoperability, broader algorithm conformance, persistent peer management, concurrent keyring creation protections, resumable transfers and independent cryptographic review remain future work. See [limitations](../docs/LIMITATIONS.md), [audit](AUDIT.md), [test evidence](TEST_RESULTS.md) and [release gate](RELEASE_GATE.md).
 
 **Full release verification is incomplete.** The localhost MVP and measured academic demonstration are functional. No production-grade security or formally established quantum resistance is claimed.
+
+## GitHub Actions evidence
+
+Commit cb7c745 passed [Windows CI](https://github.com/wxkesh07/Veil/actions/runs/52328392994) (Rust tests, fmt, Clippy, frontend and desktop check) and [dependency/security/fuzz checks](https://github.com/wxkesh07/Veil/actions/runs/52328392977) (Cargo Audit, Cargo Deny and AddressSanitizer wire fuzzing). Fuzzing completed 2,174,106 executions in 31 seconds without reported crashes. Initial checkout failed because the CI repository was initialized without its SHA-256 object format; exact commit checkout resolved it. The initial fuzz job then selected stable Rust; explicitly selecting nightly resolved this without removing sanitizers.

@@ -18,6 +18,10 @@
 | Packaging | Optimized and debug NSIS installers produced; unsigned installer installation untested |
 | Limitations | Documented |
 | Physical LAN interoperability | Blocked, second physical device needed |
-| Sanitizer-backed fuzzing | Blocked locally by missing Windows ASAN/coverage-linking environment; Linux CI unexecuted |
+| Sanitizer-backed fuzzing | Verified on GitHub Ubuntu nightly with AddressSanitizer; 2,174,106 executions in 31 seconds |
 
 The build is suitable for a measured academic localhost demonstration, subject to the documented limitations. Release approval requires the blocked mandatory gates to be addressed.
+
+## GitHub Actions evidence
+
+Commit cb7c745 passed [Windows CI](https://github.com/wxkesh07/Veil/actions/runs/52328392994) (Rust tests, fmt, Clippy, frontend and desktop check) and [dependency/security/fuzz checks](https://github.com/wxkesh07/Veil/actions/runs/52328392977) (Cargo Audit, Cargo Deny and AddressSanitizer wire fuzzing). Fuzzing completed 2,174,106 executions in 31 seconds without reported crashes. Initial checkout failed because the CI repository was initialized without its SHA-256 object format; exact commit checkout resolved it. The initial fuzz job then selected stable Rust; explicitly selecting nightly resolved this without removing sanitizers.
