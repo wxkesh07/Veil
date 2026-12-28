@@ -1,0 +1,2 @@
+# Test plan
+Verify cryptographic round trips and negative signatures, tamper detection, wrong peer pins, version rejection, exact sequencing, bounded framing, localhost processes, file sizes and corruption, interruption, no overwrite, frontend IPC and workflow launch. Independently sourced conformance vectors and interoperability are separate gates. Run scripts/test.ps1 and scripts/audit.ps1. Record actual outputs in reports.

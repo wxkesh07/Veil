@@ -1,0 +1,2 @@
+# Veil engineering instructions
+Preserve Git history and user changes. Use established cryptographic libraries, no custom primitives, no secret logging, no insecure fallback. Require out-of-band verified peer fingerprints. Update reports/TASKS.json and verification evidence as work progresses. Run fmt, clippy, tests and audit before marking release gates verified. Never push or publish without explicit authorization. This is an experimental academic project.

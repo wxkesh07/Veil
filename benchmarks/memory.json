@@ -1,0 +1,10 @@
+{
+  "bytes": 16777216,
+  "elapsed_seconds": 0.4240701000089757,
+  "throughput_mib_s": 37.72961121206458,
+  "sender_peak_working_set_bytes": 8585216,
+  "receiver_peak_working_set_bytes": 8421376,
+  "profile": "release",
+  "sample_interval_seconds": 0.02,
+  "transport": "localhost"
+}

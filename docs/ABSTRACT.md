@@ -1,0 +1,2 @@
+# Abstract
+Veil explores standardized post-quantum cryptography in an experimental authenticated communication system for academic demonstration. It combines ML-KEM-768, ML-DSA-65 and symmetric authenticated encryption with manually verified identity fingerprints, bounded network framing and chunked file transfer. The implementation and measured tests are intended to support reproducible research and identify deployment limitations.

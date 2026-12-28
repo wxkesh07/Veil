@@ -1,0 +1,392 @@
+[
+  {
+    "id": "V-01",
+    "description": "Environment and toolchain",
+    "dependencies": [],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Windows prerequisite tools available",
+      "MSVC Rust workspace compiles"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "scripts/doctor.ps1",
+      "scripts/setup.ps1"
+    ],
+    "verification_commands": [
+      "rustup show",
+      "cargo test --workspace --target x86_64-pc-windows-msvc"
+    ],
+    "actual_verification_results": [
+      "MSVC stable 1.100.1, MSVC Build Tools, WebView2, Node v26.13.1, pnpm 12.29.0 detected; workspace tests pass"
+    ],
+    "remaining_limitations": [
+      "PATH must prefer rustup MSVC"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-02",
+    "description": "Architecture and threat model",
+    "dependencies": [
+      "V-01"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Architecture, identity and protocol lifecycle documented",
+      "Threats and limitations documented"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "docs/ARCHITECTURE.md",
+      "docs/PROTOCOL.md",
+      "docs/THREAT_MODEL.md",
+      "docs/CRYPTOGRAPHY.md"
+    ],
+    "verification_commands": [
+      "Review architecture and protocol against implementation"
+    ],
+    "actual_verification_results": [
+      "Documents reviewed against Rust layering and handshake"
+    ],
+    "remaining_limitations": [
+      "Experimental protocol composition"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-03",
+    "description": "Post-quantum cryptographic primitives",
+    "dependencies": [
+      "V-02"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "ML-KEM-768 and ML-DSA-65 wrappers",
+      "AES-GCM, HKDF, OS entropy",
+      "Round trip and official known-answer evidence"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "crates/veil-crypto/src/lib.rs",
+      "crates/veil-crypto/tests/conformance.rs"
+    ],
+    "verification_commands": [
+      "cargo test -p veil-crypto"
+    ],
+    "actual_verification_results": [
+      "ML-KEM, ML-DSA, AES-GCM and HKDF wrappers compile; round-trip/tamper tests; four selected NIST ACVP cases: public key generation for both algorithms, KEM encapsulation/decapsulation, signature verification positive/negative"
+    ],
+    "remaining_limitations": [
+      "Full ACVP validation and independent protocol interoperability remain outstanding"
+    ],
+    "verified_acceptance_criteria": 3
+  },
+  {
+    "id": "V-04",
+    "description": "Authenticated session protocol",
+    "dependencies": [
+      "V-03"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Pinned identities and signed transcript",
+      "Directional record keys and strict sequences",
+      "Reject wrong identity, downgrade, malformed and tampered input"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "crates/veil-protocol/src/lib.rs",
+      "crates/veil-protocol/tests/negative.rs"
+    ],
+    "verification_commands": [
+      "cargo test -p veil-protocol"
+    ],
+    "actual_verification_results": [
+      "Replay, wrong pin, malformed, downgrade, impersonation and tamper tests passed"
+    ],
+    "remaining_limitations": [
+      "Independent review pending"
+    ],
+    "verified_acceptance_criteria": 3
+  },
+  {
+    "id": "V-05",
+    "description": "Bounded transport, localhost and LAN",
+    "dependencies": [
+      "V-04"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Bounded framed TCP with deadlines",
+      "Independent client processes on localhost",
+      "Two physical LAN devices"
+    ],
+    "status": "BLOCKED",
+    "implementation_files": [
+      "crates/veil-transport/src/lib.rs",
+      "crates/veil-transport/tests/frames.rs",
+      "scripts/process_test.py"
+    ],
+    "verification_commands": [
+      "cargo test -p veil-transport",
+      "python scripts/process_test.py target/x86_64-pc-windows-msvc/debug/veil-cli.exe"
+    ],
+    "actual_verification_results": [
+      "Invalid empty/oversized frame tests passed; independent localhost exchanges passed"
+    ],
+    "remaining_limitations": [
+      "A second device is required for physical LAN verification"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-06",
+    "description": "CLI identity and messaging",
+    "dependencies": [
+      "V-04"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Distinct persistent identities and peer fingerprint checks",
+      "Authenticated message and receipt between independent processes"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "apps/cli/src/main.rs",
+      "crates/veil-storage/src/lib.rs",
+      "crates/veil-core/src/lib.rs"
+    ],
+    "verification_commands": [
+      "python scripts/process_test.py target/x86_64-pc-windows-msvc/debug/veil-cli.exe"
+    ],
+    "actual_verification_results": [
+      "CLI process test passed with two distinct keyring profiles, persistent identity and encrypted message"
+    ],
+    "remaining_limitations": [
+      "Single exchange per connection"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-07",
+    "description": "Secure file transfer",
+    "dependencies": [
+      "V-04"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Bounded memory and authenticated metadata",
+      "Empty, small and multi-chunk files transferred",
+      "Corruption, interruption, path traversal, cancellation and overwrite rejected"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "crates/veil-transfer/src/lib.rs",
+      "crates/veil-core/src/lib.rs",
+      "crates/veil-core/tests/transfer_failures.rs"
+    ],
+    "verification_commands": [
+      "cargo test -p veil-core -p veil-transfer",
+      "python scripts/process_test.py target/x86_64-pc-windows-msvc/debug/veil-cli.exe"
+    ],
+    "actual_verification_results": [
+      "Independent 0, 57, 200000-byte transfers passed; order, digest, cancellation, overwrite and interrupted transfer tests passed"
+    ],
+    "remaining_limitations": [
+      "No resumable transfer; abrupt crash can leave temp file"
+    ],
+    "verified_acceptance_criteria": 3
+  },
+  {
+    "id": "V-08",
+    "description": "Desktop application",
+    "dependencies": [
+      "V-06",
+      "V-07"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Frontend build and native launch",
+      "Identity, peer pin, messaging, file send/receive and cancel through UI"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "apps/desktop/src/App.tsx",
+      "apps/desktop/src/styles.css",
+      "apps/desktop/src-tauri/src/main.rs"
+    ],
+    "verification_commands": [
+      "pnpm build",
+      "pnpm tauri build --debug --target x86_64-pc-windows-msvc",
+      "Desktop interactive test"
+    ],
+    "actual_verification_results": [
+      "Frontend build, debug package and optimized release package passed; native debug UI pin, identity, messaging, bidirectional files and cancellation passed; optimized restricted-capability executable launched and identity IPC passed"
+    ],
+    "remaining_limitations": [
+      "No persistent desktop peer list; transfer progress implemented but intermediate UI display not independently observed"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-09",
+    "description": "Security and regression test suite",
+    "dependencies": [
+      "V-04",
+      "V-07"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Unit and negative integration tests pass",
+      "Property tests pass",
+      "Fuzz harness runs under supported environment"
+    ],
+    "status": "BLOCKED",
+    "implementation_files": [
+      "crates/veil-core/tests/transfer_failures.rs",
+      "crates/veil-protocol/tests/negative.rs",
+      "crates/veil-protocol/tests/properties.rs",
+      "crates/veil-transfer/tests/properties.rs",
+      "fuzz/fuzz_targets/wire.rs"
+    ],
+    "verification_commands": [
+      "cargo test --workspace",
+      "cargo fuzz run wire -- -max_total_time=10"
+    ],
+    "actual_verification_results": [
+      "Final locked MSVC workspace passed 13 tests including negative integration, four conformance tests and two property tests; formatting and Clippy passed",
+      "Nightly sanitizer fuzz blocked by missing ASAN runtime; unsanitized coverage probe failed unresolved coverage symbols; WSL Ubuntu lacks Rust and Clang"
+    ],
+    "remaining_limitations": [
+      "Linux CI fuzz run pending"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-10",
+    "description": "Benchmarks and evaluation",
+    "dependencies": [
+      "V-03",
+      "V-07"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Criterion primitive, ECC baseline, session and transfer results exported",
+      "Hardware and methods documented"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "crates/veil-crypto/benches/algorithms.rs",
+      "crates/veil-core/benches/network.rs",
+      "scripts/export_benchmarks.py",
+      "docs/EVALUATION.md"
+    ],
+    "verification_commands": [
+      "scripts/benchmark.ps1"
+    ],
+    "actual_verification_results": [
+      "14 Criterion measurements exported to benchmarks/results.csv with confidence intervals; 16 MiB CLI transfer 37.73 MiB/s, sender peak 8585216 bytes, receiver 8421376 bytes; docs/EVALUATION.md includes hardware, OS, sample count and methods"
+    ],
+    "remaining_limitations": [
+      "Measurements made on development machine under concurrent activities; repeat controlled workload for publication"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-11",
+    "description": "Audit",
+    "dependencies": [
+      "V-03",
+      "V-04",
+      "V-09"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Cargo Audit, Cargo Deny, frontend dependency audit",
+      "Review security-critical source and classify findings"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "deny.toml",
+      "reports/AUDIT.md",
+      "scripts/audit.ps1"
+    ],
+    "verification_commands": [
+      "cargo audit",
+      "cargo deny check",
+      "pnpm audit --prod"
+    ],
+    "actual_verification_results": [
+      "Final root Cargo Audit scanned 198 dependencies exit 0; root Cargo Deny advisories/bans/licenses/sources passed; desktop Cargo Audit scanned 448 exit 0; pnpm prod audit exit 0",
+      "Benchmark-only RUSTSEC-2026-0387 resolved by p256 0.14.0 + crypto-bigint 0.7.12"
+    ],
+    "remaining_limitations": [
+      "Developer review is not independent; residual medium and low findings documented"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-12",
+    "description": "Documentation",
+    "dependencies": [
+      "V-02",
+      "V-08",
+      "V-10",
+      "V-11"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "All project docs and actual evidence prepared",
+      "Demo and reproducible build instructions"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "README.md",
+      "docs/",
+      "reports/",
+      "SECURITY.md",
+      "CONTRIBUTING.md"
+    ],
+    "verification_commands": [
+      "Review documents against recorded output"
+    ],
+    "actual_verification_results": [
+      "README, screenshot, architecture, protocol, threat model, crypto rationale, test plan, evaluation, demo, limitations, roadmap, reports and final report present"
+    ],
+    "remaining_limitations": [
+      "Future scope and unresolved release gates disclosed"
+    ],
+    "verified_acceptance_criteria": 2
+  },
+  {
+    "id": "V-13",
+    "description": "Build and packaging",
+    "dependencies": [
+      "V-08"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Windows installer builds",
+      "Native executable launches",
+      "Optimized release build verified"
+    ],
+    "status": "VERIFIED",
+    "implementation_files": [
+      "scripts/package.ps1",
+      "apps/desktop/src-tauri/tauri.conf.json",
+      ".github/workflows/"
+    ],
+    "verification_commands": [
+      "pnpm tauri build --debug --target x86_64-pc-windows-msvc",
+      "pnpm tauri build --target x86_64-pc-windows-msvc"
+    ],
+    "actual_verification_results": [
+      "Windows debug NSIS build exit 0, 2.74 MiB; clean optimized build exit 0 then final restricted capability rebuild exit 0, NSIS 2.04 MiB; optimized native launch and identity IPC verified"
+    ],
+    "remaining_limitations": [
+      "Unsigned installer; installation/uninstall cycle not exercised"
+    ],
+    "verified_acceptance_criteria": 3
+  }
+]

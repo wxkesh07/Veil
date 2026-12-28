@@ -1,0 +1,22 @@
+# Test evidence
+
+| Check | Actual result |
+| --- | --- |
+| Final MSVC fmt, Clippy and locked workspace tests | Exit 0, 13 tests passed including four selected NIST ACVP tests and two property tests |
+| Negative cases | Invalid signature, wrong pins, tampering, replay, downgrade, malformed input, invalid frame length, traversal, invalid digest, reordered chunks, interruption, cancellation and overwrite rejected |
+| Separate CLI processes | Exit 0; OS keyring persistence, authenticated messaging, files 0, 57 and 200,000 bytes |
+| React, TypeScript and Vite frontend | Exit 0 |
+| Core Cargo Audit (198 deps), Cargo Deny | Exit 0; advisories, bans, licenses and sources OK with duplicate and unused-allowance warnings |
+| Desktop Cargo Audit (448 deps) | Exit 0 |
+| pnpm audit --prod | Exit 0, no known vulnerabilities |
+| Tauri debug package | Exit 0, NSIS 2.74 MiB |
+| Tauri optimized Windows package | Exit 0, final restricted capability NSIS 2.04 MiB; native executable launched, identity IPC verified |
+| Desktop Rust formatting and Clippy | Exit 0 on final typed IPC implementation |
+| Desktop UI | Identity fingerprint matched CLI; pin confirmation, desktop-to-CLI message, 256-byte file both directions, waiting cancellation verified |
+| Final optimized desktop exchange | Typed IPC message and 64 MiB send to optimized CLI succeeded; peer receipt confirmed, SHA-256 281e519df3077b557c6b03f5da83c4e8d397219259615dd7c3308f89cae8f2a6 |
+| Desktop file integrity | Both outputs matched SHA-256 40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880 |
+| Criterion and memory | Exit 0, 14 CSV rows and 16 MiB independent process observation |
+| Cargo Fuzz with ASAN | Failed link LNK1104 (missing clang_rt.asan_dynamic_runtime_thunk-x86_64.lib) |
+| Unsanitized diagnostic probe | Failed link LNK1120 (__stop___sancov_pcs and related coverage symbols) |
+
+Initial GNU compiler selection failed due to PATH and missing dlltool. Explicit MSVC PATH, RUSTC and RUSTDOC resolved it. Cargo Deny initially rejected local wildcard dependencies; exact local constraints fixed this. The P-256 benchmark initially introduced RUSTSEC-2026-0387; the updated baseline resolved it.

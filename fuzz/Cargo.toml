@@ -1,0 +1,19 @@
+[package]
+name = "veil-fuzz"
+version = "0.1.0"
+publish = false
+edition = "2024"
+[package.metadata]
+cargo-fuzz = true
+[workspace]
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1"
+veil-protocol = {path = "../crates/veil-protocol",version="=0.1.0"}
+veil-transfer = {path = "../crates/veil-transfer",version="=0.1.0"}
+[[bin]]
+name = "wire"
+path = "fuzz_targets/wire.rs"
+test = false
+doc = false
+bench = false

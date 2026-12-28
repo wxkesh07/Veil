@@ -1,0 +1,19 @@
+name: Dependency checks
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+      - run: cargo audit --file apps/desktop/src-tauri/Cargo.lock
+      - uses: EmbarkStudios/cargo-deny-action@v2
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo install cargo-fuzz --locked
+      - run: cargo fuzz run wire -- -max_total_time=30

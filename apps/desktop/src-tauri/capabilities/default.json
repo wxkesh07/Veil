@@ -1,0 +1,11 @@
+{
+  "identifier": "default",
+  "description": "Main Veil window; no privileged plugins",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

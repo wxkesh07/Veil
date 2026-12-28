@@ -1,0 +1,14 @@
+[package]
+name = "veil-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+[workspace]
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+veil-core = { path = "../../../crates/veil-core", version = "=0.1.0" }
