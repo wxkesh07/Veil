@@ -4,7 +4,15 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout exact SHA-256 commit
+        shell: bash
+        working-directory: .
+        run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/wxkesh07/Veil.git
+          git fetch --no-tags origin $GITHUB_REF
+          git checkout --detach $GITHUB_SHA
+          test $(git rev-parse HEAD) = $GITHUB_SHA
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo install cargo-audit --locked
       - run: cargo audit
@@ -13,7 +21,15 @@ jobs:
   fuzz:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout exact SHA-256 commit
+        shell: bash
+        working-directory: .
+        run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/wxkesh07/Veil.git
+          git fetch --no-tags origin $GITHUB_REF
+          git checkout --detach $GITHUB_SHA
+          test $(git rev-parse HEAD) = $GITHUB_SHA
       - uses: dtolnay/rust-toolchain@nightly
       - run: cargo install cargo-fuzz --locked
       - run: cargo fuzz run wire -- -max_total_time=30
