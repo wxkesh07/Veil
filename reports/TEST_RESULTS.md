@@ -1,5 +1,9 @@
 # Test evidence
 
+## v0.1.2 built-in verification
+
+The coordinated runner completed its localhost integration test with six matching directional SHA-256 results. The complete root suite passed 14 tests. TypeScript and Vite production build passed. Physical two-device LAN verification remains pending.
+
 | Check | Actual result |
 | --- | --- |
 | Final MSVC fmt, Clippy and locked workspace tests | Exit 0, 13 tests passed including four selected NIST ACVP tests and two property tests |

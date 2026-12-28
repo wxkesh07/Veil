@@ -145,8 +145,156 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             identity,
             exchange,
-            cancel_exchange
+            cancel_exchange,
+            verify_lan
         ])
         .run(tauri::generate_context!())
         .expect("failed to launch Veil");
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VerificationRequest {
+    profile: String,
+    address: String,
+    peer: String,
+    confirmed: bool,
+    host: bool,
+}
+
+#[derive(Serialize)]
+struct VerificationOutcome {
+    kind: String,
+    detail: String,
+    report: serde_json::Value,
+}
+
+#[tauri::command]
+async fn verify_lan(
+    app: AppHandle,
+    state: State<'_, Operation>,
+    request: VerificationRequest,
+) -> Result<VerificationOutcome, String> {
+    use tauri::Manager;
+    let endpoint: std::net::SocketAddr = request
+        .address
+        .parse()
+        .map_err(|_| "Enter an IPv4 address and port")?;
+    if !request.confirmed {
+        return Err("Confirm the peer fingerprint first".into());
+    }
+    if !endpoint.is_ipv4() || endpoint.ip().is_loopback() || endpoint.ip().is_unspecified() {
+        return Err("Use the receiving computer's LAN IPv4 address".into());
+    }
+    let id = load_or_create(&request.profile).map_err(|e| e.to_string())?;
+    let local_fingerprint = fingerprint(&id);
+    let pin = parse_pin(&request.peer).map_err(|e| e.to_string())?;
+    if local_fingerprint.eq_ignore_ascii_case(&request.peer) {
+        return Err("Choose a different peer identity".into());
+    }
+    let folder = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("LAN-Reports");
+    tokio::fs::create_dir_all(&folder)
+        .await
+        .map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos();
+    let path = folder.join(format!("Veil-LAN-{stamp}.json"));
+    let signal = Arc::new(Notify::new());
+    {
+        let mut active = state.0.lock().await;
+        if active.is_some() {
+            return Err("An operation is already active".into());
+        }
+        *active = Some(signal.clone());
+    }
+    let mut session_id = String::new();
+    let mut addresses = None;
+    let work = async {
+        let _ = app.emit(
+            "veil-verification-status",
+            "Establishing authenticated connection",
+        );
+        let mut connection = if request.host {
+            let listener = tokio::net::TcpListener::bind(endpoint).await?;
+            let _ = app.emit(
+                "veil-verification-status",
+                "Ready. Join from the other computer.",
+            );
+            Connection::accept(&listener, &id, pin).await?
+        } else {
+            Connection::connect(&request.address, &id, pin).await?
+        };
+        addresses = Some(connection.addresses()?);
+        if request.host {
+            session_id = format!("veil-lan-{stamp}");
+            connection
+                .send(&Packet::Message(session_id.clone()))
+                .await?;
+        } else {
+            let Packet::Message(value) = connection.receive().await? else {
+                anyhow::bail!("Missing verification session")
+            };
+            anyhow::ensure!(
+                value.starts_with("veil-lan-") && value.len() < 80,
+                "Invalid session identifier"
+            );
+            session_id = value;
+        }
+        let _ = app.emit(
+            "veil-verification-status",
+            "Running six bidirectional file and SHA-256 checks",
+        );
+        veil_core::verification::run(&mut connection, request.host).await
+    };
+    let result = tokio::select! {
+        result=tokio::time::timeout(std::time::Duration::from_secs(300),work)=>match result {
+            Ok(result)=>result.map_err(|e|e.to_string()),Err(_)=>Err("Verification timed out".into())
+        },
+        _=signal.notified()=>Err("Verification cancelled".into())
+    };
+    let passed = result.is_ok();
+    let (checks, error) = match result {
+        Ok(checks) => (checks, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    let report = serde_json::json!({
+        "version":"0.1.2","sessionId":session_id,
+        "status":if passed {"PASS_PENDING_PHYSICAL_DEVICE_REVIEW"} else {"FAILED"},
+        "localFingerprint":local_fingerprint,"peerFingerprint":request.peer,
+        "fingerprintConfirmed":true,"host":request.host,"hostAddress":request.address,
+        "connectionAddresses":addresses,"computerName":std::env::var("COMPUTERNAME").unwrap_or_default(),
+        "checks":checks,"error":error,
+        "limitations":["Physical separation requires user confirmation","Wrong-pin and interrupted-transfer tests require the separate verification kit"]
+    });
+    let saved = async {
+        tokio::fs::write(&path, serde_json::to_vec_pretty(&report)?).await?;
+        Ok::<_, anyhow::Error>(())
+    }
+    .await;
+    *state.0.lock().await = None;
+    saved.map_err(|e| e.to_string())?;
+    Ok(VerificationOutcome {
+        kind: if passed {
+            "LAN verification passed"
+        } else {
+            "LAN verification needs attention"
+        }
+        .into(),
+        detail: format!(
+            "{}. Report saved to {}",
+            if passed {
+                "Six bidirectional file checks and peer completion passed".to_owned()
+            } else {
+                error.unwrap_or_default()
+            },
+            path.display()
+        ),
+        report,
+    })
 }

@@ -1,4 +1,5 @@
 # Progress
+- v0.1.2 adds desktop Host/Join verification and automatically saved/exportable reports. The six-case runner passed localhost integration with matching hash reports. This does not supply physical LAN evidence.
 Verified 31 of 32 ledger acceptance criteria (96.9%). The remaining criterion is physical two-device LAN testing. The full mandatory release gate remains blocked.
 - Cloned main at 5961325fb02a65664de6bc71faaca128702bcf60462857f8966308b8d83c8796, preserving original README/license history.
 - Inspected environment, implemented architecture, six Rust crates, CLI and Tauri desktop.

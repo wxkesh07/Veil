@@ -15,4 +15,6 @@ Download the Windows installer and two-device verification kit from [GitHub rele
 ![Verified authenticated exchange in the Windows release build](docs/screenshots/messaging.jpg)
 
 ## Security
+For the desktop Host/Join test with automatic report generation, see [built-in LAN verification](docs/BUILT_IN_LAN.md).
+
 This is an experimental academic protocol with manually verified peer fingerprints. See [limitations](docs/LIMITATIONS.md). It has no independent security audit or production certification.

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+pub mod verification;
 use anyhow::{Result, ensure};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -26,6 +27,9 @@ pub struct Connection {
     session: Session,
 }
 impl Connection {
+    pub fn addresses(&self) -> Result<(std::net::SocketAddr, std::net::SocketAddr)> {
+        Ok((self.stream.local_addr()?, self.stream.peer_addr()?))
+    }
     pub async fn connect(addr: &str, id: &Identity, peer: [u8; 32]) -> Result<Self> {
         let mut stream = timeout(Duration::from_secs(15), TcpStream::connect(addr)).await??;
         let (pending, hello) = Pending::start(id, peer)?;

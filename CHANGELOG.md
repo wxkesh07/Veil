@@ -1,4 +1,9 @@
 # Changelog
+## 0.1.2
+- Added desktop LAN Verification with confirmed peer fingerprints, Host/Join coordination, six bidirectional file/hash checks, shared session ID and authenticated peer completion.
+- Automatically save successful, failed and cancelled reports; export combined hash results from the desktop.
+- The built-in suite covers transport and file integrity. Wrong-pin and interrupted-transfer LAN probes remain available in the PowerShell kit. Physical two-device evidence remains pending.
+
 ## 0.1.1
 - Updated Veil's application logo, title-bar icon and Windows installer branding.
 - Added two-device LAN verification and paired JSON report scripts.
