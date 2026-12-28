@@ -32,4 +32,6 @@ jobs:
           test $(git rev-parse HEAD) = $GITHUB_SHA
       - uses: dtolnay/rust-toolchain@nightly
       - run: cargo install cargo-fuzz --locked
-      - run: cargo fuzz run wire -- -max_total_time=30
+      - run: cargo +nightly fuzz run wire -- -max_total_time=30
+        env:
+          RUSTUP_TOOLCHAIN: nightly
