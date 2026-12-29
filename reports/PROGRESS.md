@@ -1,4 +1,5 @@
 # Progress
+- v0.1.5 adds Internet transport with ICE, STUN and authenticated coturn configuration. Local authenticated transport and signaling tests passed. Live AWS tests remain pending.
 - v0.1.3 completes the 13-check built-in LAN suite. The Windows release-mode loopback test passed with matching reports. Physical LAN evidence remains pending.
 - v0.1.2 adds desktop Host/Join verification and automatically saved/exportable reports. The six-case runner passed localhost integration with matching hash reports. This does not supply physical LAN evidence.
 Verified 31 of 32 ledger acceptance criteria (96.9%). The remaining criterion is physical two-device LAN testing. The full mandatory release gate remains blocked.

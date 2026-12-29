@@ -1,5 +1,9 @@
 # Test evidence
 
+## v0.1.5 internet transport
+
+The locked MSVC release workspace passed all tests. The new duplex test passed authenticated message and file transfer with exact received bytes. The 13-check localhost LAN suite passed in 5.21 seconds. Root and desktop Clippy passed. The frontend production build and Python signaling tests passed. The installer script passed Bash syntax validation. Live WebRTC STUN and TURN on AWS remain unverified. Physical LAN verification remains pending.
+
 ## v0.1.4 chat redesign
 
 The TypeScript and Vite production build, desktop MSVC Clippy, and optimized NSIS build passed. The optimized app launched. A local CLI peer sent two consecutive authenticated messages to the new receiver. Both receipts returned successfully and both chat bubbles appeared. The Windows Firewall permission prompt appeared. Physical two-device verification remains pending.

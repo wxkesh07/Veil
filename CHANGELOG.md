@@ -1,4 +1,10 @@
 # Changelog
+## 0.1.5
+- Add WebRTC ICE and STUN connection attempts with coturn relay fallback.
+- Keep the native authenticated, encrypted protocol over the reliable data channel.
+- Add configurable HTTPS signaling, temporary TURN credentials, and AWS deployment files.
+- Add a forced-relay test option. A live deployment and cross-network verification remain pending.
+
 ## 0.1.4
 - Redesign the desktop around private chats, a conversation sidebar and a message composer.
 - Pair devices with a shareable fingerprint and address code. Confirm fingerprints independently.

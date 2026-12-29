@@ -3,12 +3,21 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, ReadHalf, WriteHalf};
 use tokio::sync::{Mutex, Notify};
 use veil_core::{Connection, Packet, fingerprint, load_or_create, parse_pin};
 #[derive(Default)]
 struct Operation(Mutex<Option<Arc<Notify>>>);
 #[derive(Default)]
 struct ChatListener(Mutex<Option<Arc<Notify>>>);
+#[derive(Default)]
+struct RtcBridges(Mutex<std::collections::HashMap<String, Arc<RtcBridge>>>);
+struct RtcBridge {
+    reader: Mutex<ReadHalf<DuplexStream>>,
+    writer: Mutex<WriteHalf<DuplexStream>>,
+    result: Mutex<Option<tokio::sync::oneshot::Receiver<Result<Outcome, String>>>>,
+    cancel: Notify,
+}
 #[derive(Clone, Serialize)]
 struct Outcome {
     kind: String,
@@ -31,6 +40,165 @@ struct ExchangeRequest {
     message: String,
     file: String,
     directory: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RtcRequest {
+    id: String,
+    profile: String,
+    peer: String,
+    receive: bool,
+    message: String,
+    file: String,
+}
+
+#[tauri::command]
+async fn rtc_open(
+    app: AppHandle,
+    state: State<'_, RtcBridges>,
+    request: RtcRequest,
+) -> Result<(), String> {
+    use tauri::Manager;
+    if request.id.len() != 36
+        || request.message.len() > 16384
+        || (!request.file.is_empty() && !Path::new(&request.file).is_absolute())
+    {
+        return Err("Invalid RTC transfer request".into());
+    }
+    let identity = load_or_create(&request.profile).map_err(|e| e.to_string())?;
+    let pin = parse_pin(&request.peer).map_err(|e| e.to_string())?;
+    if fingerprint(&identity).eq_ignore_ascii_case(&request.peer) {
+        return Err("Choose a different peer identity".into());
+    }
+    let folder = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("Received");
+    tokio::fs::create_dir_all(&folder)
+        .await
+        .map_err(|e| e.to_string())?;
+    let (stream, bridge_stream) = tokio::io::duplex(512 * 1024);
+    let (reader, writer) = tokio::io::split(bridge_stream);
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let bridge = Arc::new(RtcBridge {
+        reader: Mutex::new(reader),
+        writer: Mutex::new(writer),
+        result: Mutex::new(Some(rx)),
+        cancel: Notify::new(),
+    });
+    {
+        let mut active = state.0.lock().await;
+        if active.len() >= 4 || active.contains_key(&request.id) {
+            return Err("Too many active RTC transfers".into());
+        }
+        active.insert(request.id, bridge.clone());
+    }
+    tauri::async_runtime::spawn(async move {
+        let work = async {
+            if request.receive {
+                let mut conn = Connection::respond(stream, &identity, pin).await?;
+                match conn.receive().await? {
+                    Packet::Message(message) => {
+                        conn.send(&Packet::Message("received".into())).await?;
+                        Ok(Outcome {
+                            kind: "message".into(),
+                            detail: message,
+                        })
+                    }
+                    Packet::Start { name, size } => {
+                        let path = conn.receive_file(&folder, name, size).await?;
+                        conn.send(&Packet::Message("file verified".into())).await?;
+                        Ok(Outcome {
+                            kind: "file".into(),
+                            detail: path.display().to_string(),
+                        })
+                    }
+                    _ => anyhow::bail!("Unexpected chat packet"),
+                }
+            } else {
+                let mut conn = Connection::initiate(stream, &identity, pin).await?;
+                if request.file.is_empty() {
+                    conn.send(&Packet::Message(request.message)).await?;
+                } else {
+                    conn.send_file_with_progress(Path::new(&request.file), |done, total| {
+                        let _ = app.emit("veil-progress", (done, total));
+                    })
+                    .await?;
+                }
+                match conn.receive().await? {
+                    Packet::Message(reply) => Ok(Outcome {
+                        kind: "Authenticated exchange completed".into(),
+                        detail: reply,
+                    }),
+                    _ => anyhow::bail!("Unexpected response"),
+                }
+            }
+        };
+        let result: Result<Outcome, String> = tokio::select! {
+            result = work => result.map_err(|e: anyhow::Error| e.to_string()),
+            _ = bridge.cancel.notified() => Err("RTC transfer cancelled".into()),
+        };
+        let _ = tx.send(result);
+    });
+    Ok(())
+}
+
+async fn rtc_bridge(state: &RtcBridges, id: &str) -> Result<Arc<RtcBridge>, String> {
+    state
+        .0
+        .lock()
+        .await
+        .get(id)
+        .cloned()
+        .ok_or_else(|| "RTC transfer closed".into())
+}
+#[tauri::command]
+async fn rtc_read(state: State<'_, RtcBridges>, id: String) -> Result<Vec<u8>, String> {
+    let bridge = rtc_bridge(&state, &id).await?;
+    let mut data = vec![0; 16 * 1024];
+    let count = bridge
+        .reader
+        .lock()
+        .await
+        .read(&mut data)
+        .await
+        .map_err(|e| e.to_string())?;
+    data.truncate(count);
+    Ok(data)
+}
+#[tauri::command]
+async fn rtc_write(state: State<'_, RtcBridges>, id: String, data: Vec<u8>) -> Result<(), String> {
+    if data.is_empty() || data.len() > 16 * 1024 {
+        return Err("Invalid RTC data size".into());
+    }
+    let bridge = rtc_bridge(&state, &id).await?;
+    bridge
+        .writer
+        .lock()
+        .await
+        .write_all(&data)
+        .await
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
+async fn rtc_result(state: State<'_, RtcBridges>, id: String) -> Result<Outcome, String> {
+    let bridge = rtc_bridge(&state, &id).await?;
+    let receiver = bridge
+        .result
+        .lock()
+        .await
+        .take()
+        .ok_or_else(|| "RTC result already requested".to_string())?;
+    receiver.await.map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn rtc_close(state: State<'_, RtcBridges>, id: String) -> Result<(), String> {
+    if let Some(bridge) = state.0.lock().await.remove(&id) {
+        bridge.cancel.notify_one();
+    }
+    Ok(())
 }
 #[tauri::command]
 fn identity(profile: String) -> Result<String, String> {
@@ -224,7 +392,13 @@ async fn exchange(
                 _ => anyhow::bail!("Unexpected packet"),
             }
         } else {
-            let mut connection = Connection::connect(&address, &id, pin).await?;
+            let mut connection = tokio::time::timeout(
+                std::time::Duration::from_secs(4),
+                Connection::connect(&address, &id, pin),
+            )
+            .await
+            .map_err(|_| anyhow::anyhow!("DIRECT_UNAVAILABLE: connection timed out"))?
+            .map_err(|e| anyhow::anyhow!("DIRECT_UNAVAILABLE: {e}"))?;
             if mode == ExchangeMode::File {
                 connection
                     .send_file_with_progress(Path::new(&file), |done, total| {
@@ -255,11 +429,17 @@ fn main() {
     tauri::Builder::default()
         .manage(Operation::default())
         .manage(ChatListener::default())
+        .manage(RtcBridges::default())
         .invoke_handler(tauri::generate_handler![
             identity,
             local_address,
             listen_chat,
             stop_chat,
+            rtc_open,
+            rtc_read,
+            rtc_write,
+            rtc_result,
+            rtc_close,
             exchange,
             cancel_exchange,
             verify_lan

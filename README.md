@@ -8,7 +8,7 @@
 
 Veil is an experimental Rust-based desktop and CLI application for authenticated encrypted messaging and file transfer. It combines standardized post-quantum primitives with authenticated encryption and manually verified peer identities.
 
-[Download v0.1.2 pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.2) · [Architecture](docs/ARCHITECTURE.md) · [Demo](docs/DEMO.md) · [Security limitations](docs/LIMITATIONS.md)
+[Download v0.1.5 pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.5) · [Architecture](docs/ARCHITECTURE.md) · [Demo](docs/DEMO.md) · [Security limitations](docs/LIMITATIONS.md)
 
 ## Features
 
@@ -19,6 +19,7 @@ Veil is an experimental Rust-based desktop and CLI application for authenticated
 - Bounded TCP framing, sequence checks and chunked file transfer
 - React, TypeScript and Tauri desktop interface alongside the Rust CLI
 - Built-in LAN verification with automatic reports
+- Internet connection with WebRTC ICE, STUN, and authenticated TURN relay fallback through a configured server
 
 ## Architecture
 
@@ -38,11 +39,12 @@ See [architecture](docs/ARCHITECTURE.md), [protocol](docs/PROTOCOL.md), [cryptog
 
 ## Windows quick start
 
-1. Download the Windows x64 installer from the [v0.1.2 pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.2). The installer is unsigned. Review the release notes and checksum before running it.
-2. Load a distinct identity on each device under **Identity**.
-3. Exchange and independently compare public fingerprints, then confirm the peer under **Peers**.
-4. Use **Messaging** or **Files** to establish a connection to the other device's listener.
-5. For a guided test, use **LAN Verification** and follow the [Host/Join instructions](docs/BUILT_IN_LAN.md).
+1. Download the Windows x64 installer from the [v0.1.5 pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.5). The installer is unsigned. Review the release notes and checksum before running it.
+2. Open **Pair a device** and load a distinct identity on each device.
+3. Exchange pairing codes. Compare and confirm the fingerprints through a trusted channel.
+4. Select **Pair and start receiving** on both computers. Use **Chats** to send messages and files.
+5. For different networks, configure the internet connection under Settings. See the [AWS deployment guide](docs/INTERNET.md).
+6. To run the physical LAN checks, follow the [Host/Join instructions](docs/BUILT_IN_LAN.md).
 
 ## Build from source
 
@@ -67,6 +69,7 @@ For the desktop application, use `scripts/package.ps1` as described in the [demo
 | `crates/veil-core` | Application service and LAN verification |
 | `apps/cli` | Command-line client |
 | `apps/desktop` | React and Tauri desktop application |
+| `deploy` | HTTPS signaling and coturn installation files |
 | `docs` | Design, usage and research notes |
 | `reports` | Test evidence, audit notes and release gates |
 

@@ -51,4 +51,8 @@ The network is untrusted. Identity fingerprints must be checked through an indep
 
 ## Verification
 
-The built-in LAN suite sends synthetic files of 0 bytes, 4 KiB and 8 MiB in both directions, checks content and SHA-256, and exchanges completion receipts. Reports share a session identifier. See [built-in LAN verification](BUILT_IN_LAN.md) and [the PowerShell kit](LAN_VERIFICATION.md) for additional negative probes. Physical two-device evidence remains pending.
+The built-in LAN suite sends synthetic files of 0 bytes, 4 KiB and 64 MiB in both directions. It checks SHA-256, wrong fingerprints, and interrupted transfers. Reports share a session identifier. See [built-in LAN verification](BUILT_IN_LAN.md). Physical two-device evidence remains pending.
+
+## Internet transport
+
+The desktop attempts the direct TCP handshake first. Before it sends application data, a failed handshake can trigger ICE fallback. A reliable WebRTC data channel carries bounded stream frames through the native authenticated protocol. STUN and TURN candidates come from an authenticated HTTPS service. The service can observe connection metadata. The existing peer fingerprint check and record encryption remain active on this transport. See [AWS deployment](INTERNET.md).

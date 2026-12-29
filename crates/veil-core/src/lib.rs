@@ -22,8 +22,8 @@ pub fn parse_pin(pin: &str) -> Result<[u8; 32]> {
         .try_into()
         .map_err(|_| anyhow::anyhow!("fingerprint must be 64 hex characters"))
 }
-pub struct Connection {
-    stream: TcpStream,
+pub struct Connection<S = TcpStream> {
+    stream: S,
     session: Session,
 }
 impl Connection {
@@ -31,7 +31,16 @@ impl Connection {
         Ok((self.stream.local_addr()?, self.stream.peer_addr()?))
     }
     pub async fn connect(addr: &str, id: &Identity, peer: [u8; 32]) -> Result<Self> {
-        let mut stream = timeout(Duration::from_secs(15), TcpStream::connect(addr)).await??;
+        let stream = timeout(Duration::from_secs(15), TcpStream::connect(addr)).await??;
+        Self::initiate(stream, id, peer).await
+    }
+    pub async fn accept(listener: &TcpListener, id: &Identity, peer: [u8; 32]) -> Result<Self> {
+        let (stream, _) = listener.accept().await?;
+        Self::respond(stream, id, peer).await
+    }
+}
+impl<S: AsyncReadExt + AsyncWriteExt + Unpin> Connection<S> {
+    pub async fn initiate(mut stream: S, id: &Identity, peer: [u8; 32]) -> Result<Self> {
         let (pending, hello) = Pending::start(id, peer)?;
         write(&mut stream, &hello).await?;
         let reply = read(&mut stream).await?;
@@ -44,8 +53,7 @@ impl Connection {
         );
         Ok(connection)
     }
-    pub async fn accept(listener: &TcpListener, id: &Identity, peer: [u8; 32]) -> Result<Self> {
-        let (mut stream, _) = listener.accept().await?;
+    pub async fn respond(mut stream: S, id: &Identity, peer: [u8; 32]) -> Result<Self> {
         let hello = read(&mut stream).await?;
         let (session, reply) = respond(id, peer, &hello)?;
         write(&mut stream, &reply).await?;
