@@ -1,5 +1,9 @@
 # Test evidence
 
+## v0.1.3 built-in verification
+
+The Windows MSVC release-mode coordinated test passed all 13 checks in 5.53 seconds. Root and desktop Clippy passed. The frontend production build passed. The two-endpoint loopback test supplies development evidence. Physical LAN verification remains pending.
+
 ## v0.1.2 built-in verification
 
 The coordinated runner completed its localhost integration test with six matching directional SHA-256 results. The complete root suite passed 14 tests. TypeScript and Vite production build passed. Physical two-device LAN verification remains pending.

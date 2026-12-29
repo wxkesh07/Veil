@@ -1,4 +1,8 @@
 # Changelog
+## 0.1.3
+- Complete the built-in suite with 13 coordinated checks. These include wrong fingerprints, interrupted transfers, idle listener cancellation and 64 MiB files.
+- Show each completed check and SHA-256 in the application report.
+
 ## 0.1.2
 - Added desktop LAN Verification with confirmed peer fingerprints, Host/Join coordination, six bidirectional file/hash checks, shared session ID and authenticated peer completion.
 - Automatically save successful, failed and cancelled reports; export combined hash results from the desktop.

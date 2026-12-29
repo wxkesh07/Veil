@@ -215,6 +215,8 @@ async fn verify_lan(
     }
     let mut session_id = String::new();
     let mut addresses = None;
+    let mut peer_computer = String::new();
+    let computer = std::env::var("COMPUTERNAME").unwrap_or_default();
     let work = async {
         let _ = app.emit(
             "veil-verification-status",
@@ -246,14 +248,23 @@ async fn verify_lan(
             );
             session_id = value;
         }
+        connection.send(&Packet::Message(computer.clone())).await?;
+        let Packet::Message(name) = connection.receive().await? else {
+            anyhow::bail!("Missing peer computer name")
+        };
+        anyhow::ensure!(
+            !name.is_empty() && name.len() <= 255,
+            "Invalid peer computer name"
+        );
+        peer_computer = name;
         let _ = app.emit(
             "veil-verification-status",
-            "Running six bidirectional file and SHA-256 checks",
+            "Running messages, file hashes, wrong fingerprint and interruption tests",
         );
-        veil_core::verification::run(&mut connection, request.host).await
+        veil_core::verification::run(&mut connection, &id, pin, request.host).await
     };
     let result = tokio::select! {
-        result=tokio::time::timeout(std::time::Duration::from_secs(300),work)=>match result {
+        result=tokio::time::timeout(std::time::Duration::from_secs(600),work)=>match result {
             Ok(result)=>result.map_err(|e|e.to_string()),Err(_)=>Err("Verification timed out".into())
         },
         _=signal.notified()=>Err("Verification cancelled".into())
@@ -264,13 +275,13 @@ async fn verify_lan(
         Err(error) => (Vec::new(), Some(error)),
     };
     let report = serde_json::json!({
-        "version":"0.1.2","sessionId":session_id,
+        "version":"0.1.3","sessionId":session_id,
         "status":if passed {"PASS_PENDING_PHYSICAL_DEVICE_REVIEW"} else {"FAILED"},
         "localFingerprint":local_fingerprint,"peerFingerprint":request.peer,
         "fingerprintConfirmed":true,"host":request.host,"hostAddress":request.address,
-        "connectionAddresses":addresses,"computerName":std::env::var("COMPUTERNAME").unwrap_or_default(),
+        "connectionAddresses":addresses,"computerName":computer,"peerComputerName":peer_computer,
         "checks":checks,"error":error,
-        "limitations":["Physical separation requires user confirmation","Wrong-pin and interrupted-transfer tests require the separate verification kit"]
+        "limitations":["Physical separation requires user confirmation"]
     });
     let saved = async {
         tokio::fs::write(&path, serde_json::to_vec_pretty(&report)?).await?;
@@ -289,7 +300,7 @@ async fn verify_lan(
         detail: format!(
             "{}. Report saved to {}",
             if passed {
-                "Six bidirectional file checks and peer completion passed".to_owned()
+                "All 13 coordinated LAN checks and peer completion passed".to_owned()
             } else {
                 error.unwrap_or_default()
             },
