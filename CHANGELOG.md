@@ -1,4 +1,9 @@
 # Changelog
+## 0.1.6
+- Add Cloudflare Workers signaling with SQLite-backed Durable Objects and short-lived Cloudflare TURN credentials.
+- Verify TURN credential configuration in Settings before enabling internet messaging.
+- Limit idle signaling polls to fit the Workers Free allowance for two devices. Retain compatibility with the existing self-hosted signaling service.
+
 ## 0.1.5
 - Add WebRTC ICE and STUN connection attempts with coturn relay fallback.
 - Keep the native authenticated, encrypted protocol over the reliable data channel.

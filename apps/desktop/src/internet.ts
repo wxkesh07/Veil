@@ -18,10 +18,18 @@ async function request<T>(config: InternetConfig, path: string, body: object, si
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Enter an HTTPS signaling endpoint.');
   const response = await fetch(url.origin + path, {
     method: 'POST', headers: { Authorization: 'Bearer ' + config.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body), signal: signal ?? AbortSignal.timeout(20000), cache: 'no-store'
+    body: JSON.stringify(body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000), cache: 'no-store'
   });
   if (!response.ok) throw new Error('Internet service returned HTTP ' + response.status);
   return await response.json() as T;
+}
+export async function getIceServers(config: InternetConfig): Promise<RTCIceServer[]> {
+  const { iceServers } = await request<{ iceServers: RTCIceServer[] }>(config, '/ice', {});
+  if (!Array.isArray(iceServers) || !iceServers.some(server => server.username && server.credential &&
+    (Array.isArray(server.urls) ? server.urls : [server.urls]).some(url => /^turns?:/.test(url)))) {
+    throw new Error('The signaling service did not return TURN credentials.');
+  }
+  return iceServers;
 }
 async function gather(pc: RTCPeerConnection, description: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> {
   await pc.setLocalDescription(description);
@@ -117,7 +125,7 @@ export class InternetLink {
   }
   cancelSend() { this.outgoing?.abort(); }
   private async connection() {
-    const { iceServers } = await request<{ iceServers: RTCIceServer[] }>(this.config, '/ice', {});
+    const iceServers = await getIceServers(this.config);
     if (this.controller.signal.aborted) throw new Error('Internet pairing disconnected');
     const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: this.config.relayOnly ? 'relay' : 'all' });
     this.connections.add(pc);
@@ -129,7 +137,7 @@ export class InternetLink {
   private async poll() {
     while (!this.controller.signal.aborted) {
       try {
-        const { messages } = await request<{ messages: Signal[] }>(this.config, '/poll', { route: this.route }, this.controller.signal);
+        const { messages, retryAfterMs } = await request<{ messages: Signal[]; retryAfterMs?: number }>(this.config, '/poll', { route: this.route }, this.controller.signal);
         this.onStatus('Internet signaling ready');
         for (const signal of messages) {
           if (signal.from !== this.peer.route) continue;
@@ -138,6 +146,9 @@ export class InternetLink {
             this.incoming.add(signal.session);
             void this.receive(signal).finally(() => this.incoming.delete(signal.session));
           }
+        }
+        if (typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs)) {
+          await pause(Math.min(15_000, Math.max(1000, retryAfterMs)));
         }
       } catch (error) {
         if (!this.controller.signal.aborted) { this.onStatus('Internet signaling unavailable: ' + String(error)); await pause(2500); }

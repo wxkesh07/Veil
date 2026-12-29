@@ -1,5 +1,9 @@
 # Test evidence
 
+## v0.1.6 Cloudflare signaling
+
+Miniflare ran the Worker with its SQLite-backed Durable Object. Authentication, TURN credential responses with a mocked upstream, request bounds, delivery, queue capacity and concurrent polling passed. The Wrangler deployment dry run succeeded. The desktop production frontend build passed. Live Cloudflare TURN and cross-network verification remain pending.
+
 ## v0.1.5 internet transport
 
 The locked MSVC release workspace passed all tests. The new duplex test passed authenticated message and file transfer with exact received bytes. The 13-check localhost LAN suite passed in 5.21 seconds. Root and desktop Clippy passed. The frontend production build and Python signaling tests passed. The installer script passed Bash syntax validation. Live WebRTC STUN and TURN on AWS remain unverified. Physical LAN verification remains pending.

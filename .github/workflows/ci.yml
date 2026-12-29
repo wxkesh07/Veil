@@ -1,6 +1,33 @@
 name: CI
 on: [push, pull_request]
 jobs:
+  cloudflare:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/cloudflare
+    steps:
+      - name: Checkout exact SHA-256 commit
+        shell: bash
+        working-directory: .
+        run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/wxkesh07/Veil.git
+          git fetch --no-tags origin $GITHUB_REF
+          git checkout --detach $GITHUB_SHA
+          test $(git rev-parse HEAD) = $GITHUB_SHA
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '12.29.0'
+          run_install: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm exec wrangler deploy --dry-run
+        env:
+          WRANGLER_SEND_METRICS: 'false'
   signaling:
     runs-on: ubuntu-latest
     steps:
