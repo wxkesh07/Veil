@@ -7,7 +7,9 @@ use tokio::sync::{Mutex, Notify};
 use veil_core::{Connection, Packet, fingerprint, load_or_create, parse_pin};
 #[derive(Default)]
 struct Operation(Mutex<Option<Arc<Notify>>>);
-#[derive(Serialize)]
+#[derive(Default)]
+struct ChatListener(Mutex<Option<Arc<Notify>>>);
+#[derive(Clone, Serialize)]
 struct Outcome {
     kind: String,
     detail: String,
@@ -35,6 +37,116 @@ fn identity(profile: String) -> Result<String, String> {
     load_or_create(&profile)
         .map(|id| fingerprint(&id))
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn local_address() -> Result<String, String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+    socket.connect("192.0.2.1:9").map_err(|e| e.to_string())?;
+    Ok(format!(
+        "{}:9100",
+        socket.local_addr().map_err(|e| e.to_string())?.ip()
+    ))
+}
+
+#[tauri::command]
+async fn stop_chat(state: State<'_, ChatListener>) -> Result<(), String> {
+    if let Some(signal) = state.0.lock().await.as_ref() {
+        signal.notify_one();
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatRequest {
+    profile: String,
+    peer: String,
+    address: String,
+    confirmed: bool,
+}
+
+#[tauri::command]
+async fn listen_chat(
+    app: AppHandle,
+    state: State<'_, ChatListener>,
+    request: ChatRequest,
+) -> Result<(), String> {
+    use tauri::Manager;
+    if !request.confirmed {
+        return Err("Confirm the peer fingerprint first".into());
+    }
+    let endpoint: std::net::SocketAddr = request
+        .address
+        .parse()
+        .map_err(|_| "Enter your IPv4 address and port")?;
+    if !endpoint.is_ipv4() || endpoint.ip().is_unspecified() {
+        return Err("Enter a specific local IPv4 address".into());
+    }
+    let id = load_or_create(&request.profile).map_err(|e| e.to_string())?;
+    let pin = parse_pin(&request.peer).map_err(|e| e.to_string())?;
+    if fingerprint(&id).eq_ignore_ascii_case(&request.peer) {
+        return Err("Choose a different peer identity".into());
+    }
+    let folder = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("Received");
+    tokio::fs::create_dir_all(&folder)
+        .await
+        .map_err(|e| e.to_string())?;
+    let signal = Arc::new(Notify::new());
+    {
+        let mut active = state.0.lock().await;
+        if active.is_some() {
+            return Err("A chat listener is already active".into());
+        }
+        *active = Some(signal.clone());
+    }
+    let work = async {
+        let listener = tokio::net::TcpListener::bind(endpoint).await?;
+        let _ = app.emit("veil-chat-ready", folder.display().to_string());
+        loop {
+            let receive = async {
+                let mut connection = Connection::accept(&listener, &id, pin).await?;
+                let outcome = match connection.receive().await? {
+                    Packet::Message(message) => {
+                        connection.send(&Packet::Message("received".into())).await?;
+                        Outcome {
+                            kind: "message".into(),
+                            detail: message,
+                        }
+                    }
+                    Packet::Start { name, size } => {
+                        let path = connection.receive_file(&folder, name, size).await?;
+                        connection
+                            .send(&Packet::Message("file verified".into()))
+                            .await?;
+                        Outcome {
+                            kind: "file".into(),
+                            detail: path.display().to_string(),
+                        }
+                    }
+                    _ => anyhow::bail!("Unexpected chat packet"),
+                };
+                Ok::<_, anyhow::Error>(outcome)
+            };
+            match receive.await {
+                Ok(outcome) => {
+                    let _ = app.emit("veil-chat-message", outcome);
+                }
+                Err(error) => {
+                    let _ = app.emit("veil-chat-error", error.to_string());
+                }
+            }
+        }
+        #[allow(unreachable_code)]
+        Ok::<(), anyhow::Error>(())
+    };
+    let result = tokio::select! { result = work => result.map_err(|e| e.to_string()), _ = signal.notified() => Ok(()) };
+    *state.0.lock().await = None;
+    result
 }
 #[tauri::command]
 async fn cancel_exchange(state: State<'_, Operation>) -> Result<(), String> {
@@ -142,8 +254,12 @@ async fn exchange(
 fn main() {
     tauri::Builder::default()
         .manage(Operation::default())
+        .manage(ChatListener::default())
         .invoke_handler(tauri::generate_handler![
             identity,
+            local_address,
+            listen_chat,
+            stop_chat,
             exchange,
             cancel_exchange,
             verify_lan
@@ -275,7 +391,7 @@ async fn verify_lan(
         Err(error) => (Vec::new(), Some(error)),
     };
     let report = serde_json::json!({
-        "version":"0.1.3","sessionId":session_id,
+        "version":env!("CARGO_PKG_VERSION"),"sessionId":session_id,
         "status":if passed {"PASS_PENDING_PHYSICAL_DEVICE_REVIEW"} else {"FAILED"},
         "localFingerprint":local_fingerprint,"peerFingerprint":request.peer,
         "fingerprintConfirmed":true,"host":request.host,"hostAddress":request.address,

@@ -1,4 +1,9 @@
 # Changelog
+## 0.1.4
+- Redesign the desktop around private chats, a conversation sidebar and a message composer.
+- Pair devices with a shareable fingerprint and address code. Confirm fingerprints independently.
+- Receive messages and verified files while sending. Move LAN verification to Settings.
+
 ## 0.1.3
 - Complete the built-in suite with 13 coordinated checks. These include wrong fingerprints, interrupted transfers, idle listener cancellation and 64 MiB files.
 - Show each completed check and SHA-256 in the application report.

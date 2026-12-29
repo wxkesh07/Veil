@@ -1,5 +1,9 @@
 # Test evidence
 
+## v0.1.4 chat redesign
+
+The TypeScript and Vite production build, desktop MSVC Clippy, and optimized NSIS build passed. The optimized app launched. A local CLI peer sent two consecutive authenticated messages to the new receiver. Both receipts returned successfully and both chat bubbles appeared. The Windows Firewall permission prompt appeared. Physical two-device verification remains pending.
+
 ## v0.1.3 built-in verification
 
 The Windows MSVC release-mode coordinated test passed all 13 checks in 5.53 seconds. Root and desktop Clippy passed. The frontend production build passed. The two-endpoint loopback test supplies development evidence. Physical LAN verification remains pending.
