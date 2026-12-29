@@ -1,5 +1,9 @@
 # Test evidence
 
+## v0.1.7 Metered signaling
+
+Two local tests passed with a simulated Metered WebSocket service: TURN credential injection, key validation, paired channel derivation, offer/answer delivery and bounds. The TypeScript production build and desktop Clippy passed. Live Metered TURN and cross-network verification remain pending.
+
 ## v0.1.6 Cloudflare signaling
 
 Miniflare ran the Worker with its SQLite-backed Durable Object. Authentication, TURN credential responses with a mocked upstream, request bounds, delivery, queue capacity and concurrent polling passed. The Wrangler deployment dry run succeeded. The desktop production frontend build passed. Live Cloudflare TURN and cross-network verification remain pending.

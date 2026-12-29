@@ -1,11 +1,12 @@
 {
   "name": "veil-desktop",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "test:metered": "node --test tests/metered.test.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

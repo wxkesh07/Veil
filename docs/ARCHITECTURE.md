@@ -56,3 +56,5 @@ The built-in LAN suite sends synthetic files of 0 bytes, 4 KiB and 64 MiB in bot
 ## Internet transport
 
 The desktop attempts the direct TCP handshake first. Before it sends application data, a failed handshake can trigger ICE fallback. A reliable WebRTC data channel carries bounded stream frames through the native authenticated protocol. STUN and TURN candidates come from an authenticated HTTPS service. The service can observe connection metadata. The existing peer fingerprint check and record encryption remain active on this transport. See [AWS deployment](INTERNET.md).
+
+Metered Realtime provides a managed WebSocket signaling option. The paired devices derive the same channel from their random pairing routes. The service returns Open Relay ICE server credentials during the connection welcome message. The desktop verifies the native peer fingerprint before it sends application data. See [Metered setup](METERED.md).

@@ -1,6 +1,8 @@
 ﻿import { invoke } from '@tauri-apps/api/core';
 
-export type InternetConfig = { endpoint: string; token: string; relayOnly: boolean };
+import { checkMeteredCredentials, MeteredSignaling, validateIceServers } from './metered';
+
+export type InternetConfig = { provider: 'metered' | 'https'; endpoint: string; token: string; relayOnly: boolean };
 export type TransferOutcome = { kind: string; detail: string };
 type Peer = { route: string; fingerprint: string };
 type Signal = { from: string; session: string; description: RTCSessionDescriptionInit };
@@ -24,12 +26,9 @@ async function request<T>(config: InternetConfig, path: string, body: object, si
   return await response.json() as T;
 }
 export async function getIceServers(config: InternetConfig): Promise<RTCIceServer[]> {
+  if (config.provider === 'metered') return checkMeteredCredentials(config.token);
   const { iceServers } = await request<{ iceServers: RTCIceServer[] }>(config, '/ice', {});
-  if (!Array.isArray(iceServers) || !iceServers.some(server => server.username && server.credential &&
-    (Array.isArray(server.urls) ? server.urls : [server.urls]).some(url => /^turns?:/.test(url)))) {
-    throw new Error('The signaling service did not return TURN credentials.');
-  }
-  return iceServers;
+  return validateIceServers(iceServers);
 }
 async function gather(pc: RTCPeerConnection, description: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> {
   await pc.setLocalDescription(description);
@@ -112,12 +111,20 @@ export class InternetLink {
   private answers = new Map<string, (description: RTCSessionDescriptionInit) => void>();
   private incoming = new Set<string>();
   private outgoing: AbortController | null = null;
+  private metered: MeteredSignaling | null = null;
   constructor(private config: InternetConfig, private route: string, private profile: string,
     private peer: Peer, private onReceive: (value: TransferOutcome) => void, private onStatus: (value: string) => void) {}
 
-  start() { void this.poll(); }
+  start() {
+    if (this.config.provider === 'metered') {
+      this.metered = new MeteredSignaling(this.config.token, this.route, this.peer.route,
+        signal => { if (signal.to === this.route) this.handleSignal(signal); }, this.onStatus);
+      void this.metered.start().catch(error => this.onStatus('Metered setup failed: ' + String(error)));
+    } else void this.poll();
+  }
   close() {
     this.controller.abort();
+    this.metered?.close();
     this.cancelSend();
     for (const pc of this.connections) pc.close();
     this.connections.clear();
@@ -125,28 +132,31 @@ export class InternetLink {
   }
   cancelSend() { this.outgoing?.abort(); }
   private async connection() {
-    const iceServers = await getIceServers(this.config);
+    const iceServers = this.metered ? await this.metered.iceServers() : await getIceServers(this.config);
     if (this.controller.signal.aborted) throw new Error('Internet pairing disconnected');
     const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: this.config.relayOnly ? 'relay' : 'all' });
     this.connections.add(pc);
     return pc;
   }
   private async signal(session: string, description: RTCSessionDescriptionInit) {
-    await request(this.config, '/signal', { to: this.peer.route, from: this.route, session, description });
+    const signal = { to: this.peer.route, from: this.route, session, description };
+    if (this.metered) await this.metered.publish(signal);
+    else await request(this.config, '/signal', signal);
+  }
+  private handleSignal(signal: Signal) {
+    if (signal.from !== this.peer.route) return;
+    if (signal.description.type === 'answer') this.answers.get(signal.session)?.(signal.description);
+    else if (signal.description.type === 'offer' && this.incoming.size < 2 && !this.incoming.has(signal.session)) {
+      this.incoming.add(signal.session);
+      void this.receive(signal).finally(() => this.incoming.delete(signal.session));
+    }
   }
   private async poll() {
     while (!this.controller.signal.aborted) {
       try {
         const { messages, retryAfterMs } = await request<{ messages: Signal[]; retryAfterMs?: number }>(this.config, '/poll', { route: this.route }, this.controller.signal);
         this.onStatus('Internet signaling ready');
-        for (const signal of messages) {
-          if (signal.from !== this.peer.route) continue;
-          if (signal.description.type === 'answer') this.answers.get(signal.session)?.(signal.description);
-          else if (signal.description.type === 'offer' && this.incoming.size < 2 && !this.incoming.has(signal.session)) {
-            this.incoming.add(signal.session);
-            void this.receive(signal).finally(() => this.incoming.delete(signal.session));
-          }
-        }
+        for (const signal of messages) this.handleSignal(signal);
         if (typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs)) {
           await pause(Math.min(15_000, Math.max(1000, retryAfterMs)));
         }

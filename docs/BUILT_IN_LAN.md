@@ -1,6 +1,6 @@
 ﻿# Built-in LAN verification
 
-Install Veil v0.1.6 on both Windows computers. Connect both computers to the same private Wi-Fi network.
+Install Veil v0.1.7 on both Windows computers. Connect both computers to the same private Wi-Fi network.
 
 1. Open Pair a device on each computer. Give each device a distinct name and select Load identity.
 2. Check the suggested local IPv4 address. Change it if you use a different network adapter.

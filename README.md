@@ -8,7 +8,7 @@
 
 Veil is an experimental Rust-based desktop and CLI application for authenticated encrypted messaging and file transfer. It combines standardized post-quantum primitives with authenticated encryption and manually verified peer identities.
 
-[Download v0.1.6 pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.6) · [Architecture](docs/ARCHITECTURE.md) · [Demo](docs/DEMO.md) · [Security limitations](docs/LIMITATIONS.md)
+[Download v0.1.7 pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.7) · [Architecture](docs/ARCHITECTURE.md) · [Demo](docs/DEMO.md) · [Security limitations](docs/LIMITATIONS.md)
 
 ## Features
 
@@ -39,11 +39,11 @@ See [architecture](docs/ARCHITECTURE.md), [protocol](docs/PROTOCOL.md), [cryptog
 
 ## Windows quick start
 
-1. Download the Windows x64 installer from the [v0.1.6 pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.6). The installer is unsigned. Review the release notes and checksum before running it.
+1. Download the Windows x64 installer from the [v0.1.7 pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.7). The installer is unsigned. Review the release notes and checksum before running it.
 2. Open **Pair a device** and load a distinct identity on each device.
 3. Exchange pairing codes. Compare and confirm the fingerprints through a trusted channel.
 4. Select **Pair and start receiving** on both computers. Use **Chats** to send messages and files.
-5. For different networks, configure the internet connection under Settings. See the [Cloudflare deployment guide](docs/CLOUDFLARE.md) or [self-hosted deployment guide](docs/INTERNET.md).
+5. For different networks, configure the internet connection under Settings. See the [Metered setup guide](docs/METERED.md), [Cloudflare deployment guide](docs/CLOUDFLARE.md), or [self-hosted deployment guide](docs/INTERNET.md).
 6. To run the physical LAN checks, follow the [Host/Join instructions](docs/BUILT_IN_LAN.md).
 
 ## Build from source

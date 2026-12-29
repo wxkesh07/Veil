@@ -1,4 +1,9 @@
 # Changelog
+## 0.1.7
+- Add Metered Realtime signaling and Open Relay TURN credential injection.
+- Use one publishable key for setup. Derive a signaling channel from the existing pairing codes.
+- Retain direct TCP, automatic ICE and TURN fallback, and the HTTPS signaling option for existing deployments.
+
 ## 0.1.6
 - Add Cloudflare Workers signaling with SQLite-backed Durable Objects and short-lived Cloudflare TURN credentials.
 - Verify TURN credential configuration in Settings before enabling internet messaging.
