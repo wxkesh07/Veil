@@ -1,25 +1,35 @@
 # Demonstration
 
-[Documentation index](INDEX.md) · [Private chats](CHAT.md) · [LAN verification](BUILT_IN_LAN.md)
+## Desktop
 
-## Desktop walkthrough
+Install the Windows x64 pre-release from the [release page](https://github.com/wxkesh07/Veil/releases/tag/v0.1.2). The installer is unsigned. Use synthetic data.
 
-Use synthetic data with the [v0.1.7 Windows pre-release](https://github.com/wxkesh07/Veil/releases/tag/v0.1.7). Verify the installer checksum before running it.
+1. On each device, open Identity, choose a distinct profile and load it.
+2. Exchange public fingerprints through a trusted independent channel. In Peers, enter and confirm the other fingerprint.
+3. In Messaging, start Listen for peer on the receiver. Enter the receiver address on the sender and select Send message.
+4. In Files, select an existing receive directory on the receiver and start Receive file. Enter the source file path on the sender and select Send file. Compare the source and destination SHA-256 hashes.
+5. Use Cancel to stop a waiting operation. Review Security and About for the algorithm suite and limitations.
 
-1. Open **Pair a device** on each computer and load distinct identities.
-2. Exchange pairing codes and compare full fingerprints over a trusted independent channel.
-3. Confirm the peer and select **Pair and start receiving** on both computers.
-4. Open **Chats** and send a message. The sender displays it after the peer acknowledges receipt.
-5. Send a small synthetic file through the attachment field or drag and drop. Check the received file and compare SHA-256 hashes.
-
-Chat history is session-local. Received files are saved under the application's Received directory without overwriting existing files.
-
-## Internet demonstration
-
-Configure an internet provider on both devices using [Metered](METERED.md), [Cloudflare](CLOUDFLARE.md) or [self-hosted signaling](INTERNET.md). On separate networks, send a message and file in each direction. To exercise the relay, enable **Force TURN relay for testing** on both clients, reconnect signaling and repeat. Disable forced relay after testing.
-
-A ready signaling indicator alone does not verify a working TURN allocation. Physical and live relay evidence remains pending.
+For two devices, use a trusted LAN and the receiver's reachable IPv4 address and port. Allow only appropriate existing or explicitly authorized private-network firewall access. See [built-in LAN verification](BUILT_IN_LAN.md) for automated checks and report export.
 
 ## CLI
 
+Build with `cargo build --locked -p veil-cli`. Run the resulting `veil-cli` executable from the Cargo target directory.
 
+```text
+veil-cli identity alice
+veil-cli identity bob
+veil-cli listen bob 127.0.0.1:9100 ALICE_FINGERPRINT
+veil-cli send alice 127.0.0.1:9100 BOB_FINGERPRINT "Hello"
+```
+
+Replace the fingerprint placeholders with the independently verified values. Start the listener before sending. Each listener handles one exchange.
+
+For file transfer, restart the listener with an existing output directory:
+
+```text
+veil-cli listen bob 127.0.0.1:9100 ALICE_FINGERPRINT OUTPUT_DIRECTORY
+veil-cli file alice 127.0.0.1:9100 BOB_FINGERPRINT SOURCE_FILE
+```
+
+Use a new listener for each operation. See [limitations](LIMITATIONS.md) before using the prototype.

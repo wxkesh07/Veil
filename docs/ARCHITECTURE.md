@@ -1,56 +1,60 @@
 # Architecture
 
-[Documentation index](INDEX.md) · [Protocol](PROTOCOL.md) · [Threat model](THREAT_MODEL.md)
-
-## System map
+Veil provides a Rust service shared by a CLI and a React/Tauri desktop client. Each operation establishes a fresh authenticated session. The desktop keeps cryptographic operations in the Rust backend.
 
 ```mermaid
 flowchart TD
-  UI[React desktop] --> IPC[Tauri commands]
+  UI[React / Tauri] --> IPC[Typed Tauri commands]
   IPC --> Core[veil-core]
   CLI[veil-cli] --> Core
   Core --> Storage[veil-storage / OS keyring]
   Core --> Protocol[veil-protocol]
-  Protocol --> Crypto[veil-crypto]
   Core --> Transfer[veil-transfer]
-  Core --> TCP[veil-transport / TCP]
-  Core --> RTC[WebRTC data channel bridge]
-  TCP --> Net[Untrusted network]
-  RTC --> Net
+  Protocol --> Crypto[veil-crypto]
+  Core --> Transport[veil-transport]
+  Transport --> Net[Untrusted TCP network]
 ```
 
-## Component responsibilities
+## Responsibilities
 
-| Component | Responsibility |
-| --- | --- |
-| `veil-crypto` | ML-KEM-768, ML-DSA-65, AES-256-GCM, HKDF-SHA-256 and SHA-256 |
-| `veil-protocol` | Signed handshake, pinned identities, directional keys and record sequencing |
-| `veil-storage` | Identity seeds in the operating system keyring |
-| `veil-transport` | Bounded length-prefixed TCP frames |
-| `veil-transfer` | Chunk validation and file integrity |
-| `veil-core` | Connections, application operations and verification |
-| `apps/desktop` | Pairing, chat, settings and internet signaling |
-| `apps/cli` | Command-line operations |
+- `veil-crypto` wraps ML-KEM-768, ML-DSA-65, AES-256-GCM, HKDF-SHA-256 and SHA-256.
+- `veil-protocol` manages pinned identities, signed handshakes, key confirmation and record sequencing.
+- `veil-transport` reads and writes bounded length-prefixed TCP frames.
+- `veil-storage` persists identity seeds through the operating system keyring.
+- `veil-transfer` handles chunk validation and file integrity.
+- `veil-core` coordinates connections, messaging, file operations and the built-in verification suite.
+- `apps/cli` and `apps/desktop` expose the service to users.
 
-## Connection lifecycle
+## Communication flow
 
 ```mermaid
-flowchart TD
-  P[Verify peer fingerprints] --> D[Try direct TCP handshake]
-  D -->|Success| S[Authenticated session]
-  D -->|Handshake fails| I[Attempt WebRTC ICE]
-  I -->|Direct ICE or TURN| H[Native Veil handshake]
-  H --> S
-  I -->|Failure| E[Report connection failure]
-  S --> M[Encrypted message or file]
+sequenceDiagram
+  participant A as Sender
+  participant N as Untrusted network
+  participant B as Receiver
+  Note over A,B: Verify identity fingerprints out of band first
+  A->>N: Signed hello with ephemeral KEM public key
+  N->>B: Signed hello
+  B->>B: Verify pinned identity and encapsulate
+  B->>N: KEM ciphertext and transcript signature
+  N->>A: Signed response
+  A->>A: Verify responder and derive directional keys
+  A->>B: Encrypted key confirmation
+  B->>A: Encrypted key confirmation
+  A->>B: Authenticated encrypted application record
+  B->>A: Encrypted receipt
 ```
-
-Internet signaling exchanges connection descriptions and supplies ICE configuration through the selected provider. Metered Realtime, Cloudflare and self-hosted HTTPS configurations have separate setup guides. The WebRTC channel carries the native authenticated protocol. A successful credential check alone does not prove that a relay allocation works.
 
 ## Trust boundaries
 
-The network and signaling infrastructure can observe metadata. Peer fingerprints must be verified over an independent trusted channel. Endpoint security, OS keyrings and chosen output directories are trusted. See [threat model](THREAT_MODEL.md) and [limitations](LIMITATIONS.md).
+The network is untrusted. Identity fingerprints must be checked through an independent trusted channel. Endpoints, OS keyrings and local output directories are trusted. Network metadata remains observable. See [threat model](THREAT_MODEL.md) and [limitations](LIMITATIONS.md).
 
 ## Verification
 
-The built-in LAN suite coordinates 13 checks, including messages, synthetic files, wrong fingerprints, interrupted transfers and listener cancellation. Both reports share a session identifier. Physical LAN and live cross-network/forced-relay evidence remain pending. See [LAN verification](BUILT_IN_LAN.md) and [internet testing](METERED.md).
+The built-in LAN suite sends synthetic files of 0 bytes, 4 KiB and 64 MiB in both directions. It checks SHA-256, wrong fingerprints, and interrupted transfers. Reports share a session identifier. See [built-in LAN verification](BUILT_IN_LAN.md). Physical two-device evidence remains pending.
+
+## Internet transport
+
+The desktop attempts the direct TCP handshake first. Before it sends application data, a failed handshake can trigger ICE fallback. A reliable WebRTC data channel carries bounded stream frames through the native authenticated protocol. STUN and TURN candidates come from an authenticated HTTPS service. The service can observe connection metadata. The existing peer fingerprint check and record encryption remain active on this transport. See [AWS deployment](INTERNET.md).
+
+Metered Realtime provides a managed WebSocket signaling option. The paired devices derive the same channel from their random pairing routes. The service returns Open Relay ICE server credentials during the connection welcome message. The desktop verifies the native peer fingerprint before it sends application data. See [Metered setup](METERED.md).
