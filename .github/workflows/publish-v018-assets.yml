@@ -1,0 +1,56 @@
+name: Publish verified Veil v0.1.8 installer
+on:
+  push:
+    branches: [release/v0.1.8-assets]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'wxkesh07/Veil'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: wxkesh07/Veil
+    steps:
+      - name: Verify exact release tag and download the tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/wxkesh07/Veil/git/ref/tags/v0.1.8 --jq '.object.sha')" = 075c98e7cb7e23fd6d4d33ea75f1794c08645c006144f5c68459768dd1c570f7
+          gh run download 52760025492 --name Veil-Windows-x64 --dir verified-assets
+          cd verified-assets
+          sha256sum -c Veil_0.1.8_x64-setup.exe.sha256
+          echo '37389918f6c410eef12227902355af99e4e4f86a40cb08e5dceb3d9b2dc92e0a  Veil_0.1.8_x64-setup.exe' | sha256sum -c -
+      - name: Upload verified Windows installer and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload v0.1.8 verified-assets/Veil_0.1.8_x64-setup.exe verified-assets/Veil_0.1.8_x64-setup.exe.sha256
+          gh release view v0.1.8 --json assets --jq '.assets[].name'
+      - name: Mark the release as latest after asset publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'EOF'
+          ## Veil v0.1.8
+
+          - Bound authenticated handshakes to 20 seconds and allow up to eight concurrent TCP sessions.
+          - Serialize first-time identity creation across processes.
+          - Validate authenticated receipts and bind file receipts to SHA-256.
+          - Report handshake/authentication failures without ICE fallback.
+
+          **Windows x64:** Download the installer (.exe) and its SHA-256 checksum from Assets. The installer is unsigned.
+
+          Installer SHA-256: `37389918f6c410eef12227902355af99e4e4f86a40cb08e5dceb3d9b2dc92e0a`
+
+          **Verification:** Windows CI, dependency checks, sanitizer fuzzing, desktop startup smoke test, and installer build passed.
+
+          **Compatibility:** Update both peers to v0.1.8 for file transfers.
+
+          **Limitations:** Veil remains an experimental academic application without an independent cryptographic audit. Physical two-device LAN, live cross-network, and forced TURN verification remain pending.
+
+          [Build evidence](https://github.com/wxkesh07/Veil/actions/runs/52760025492).
+          EOF
+          gh release edit v0.1.8 --prerelease=false --latest --notes-file release-notes.md
+          gh release view v0.1.8 --json isPrerelease,assets,url
