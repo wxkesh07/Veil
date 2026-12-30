@@ -59,6 +59,8 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo build --locked -p veil-cli
+      - run: python scripts/process_test.py target/debug/veil-cli.exe
       - name: Parse LAN PowerShell scripts
         shell: powershell
         run: |

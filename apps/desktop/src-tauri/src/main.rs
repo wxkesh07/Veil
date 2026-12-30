@@ -5,7 +5,9 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, ReadHalf, WriteHalf};
 use tokio::sync::{Mutex, Notify};
-use veil_core::{Connection, Packet, fingerprint, load_or_create, parse_pin};
+use veil_core::{
+    Connection, Packet, check_receipt, file_receipt, fingerprint, load_or_create, parse_pin,
+};
 #[derive(Default)]
 struct Operation(Mutex<Option<Arc<Notify>>>);
 #[derive(Default)]
@@ -108,8 +110,10 @@ async fn rtc_open(
                         })
                     }
                     Packet::Start { name, size } => {
-                        let path = conn.receive_file(&folder, name, size).await?;
-                        conn.send(&Packet::Message("file verified".into())).await?;
+                        let (path, digest) = conn
+                            .receive_file_with_digest(&folder, name, size, |_, _| {})
+                            .await?;
+                        conn.send(&Packet::Message(file_receipt(&digest))).await?;
                         Ok(Outcome {
                             kind: "file".into(),
                             detail: path.display().to_string(),
@@ -119,21 +123,27 @@ async fn rtc_open(
                 }
             } else {
                 let mut conn = Connection::initiate(stream, &identity, pin).await?;
-                if request.file.is_empty() {
+                let digest = if request.file.is_empty() {
                     conn.send(&Packet::Message(request.message)).await?;
+                    None
                 } else {
-                    conn.send_file_with_progress(Path::new(&request.file), |done, total| {
-                        let _ = app.emit("veil-progress", (done, total));
-                    })
-                    .await?;
-                }
-                match conn.receive().await? {
-                    Packet::Message(reply) => Ok(Outcome {
-                        kind: "Authenticated exchange completed".into(),
-                        detail: reply,
-                    }),
-                    _ => anyhow::bail!("Unexpected response"),
-                }
+                    Some(
+                        conn.send_file_with_progress(Path::new(&request.file), |done, total| {
+                            let _ = app.emit("veil-progress", (done, total));
+                        })
+                        .await?,
+                    )
+                };
+                check_receipt(conn.receive().await?, digest.as_ref())?;
+                Ok(Outcome {
+                    kind: "Authenticated exchange completed".into(),
+                    detail: if digest.is_some() {
+                        "file verified"
+                    } else {
+                        "received"
+                    }
+                    .into(),
+                })
             }
         };
         let result: Result<Outcome, String> = tokio::select! {
@@ -272,41 +282,47 @@ async fn listen_chat(
         }
         *active = Some(signal.clone());
     }
+    let id = Arc::new(id);
     let work = async {
         let listener = tokio::net::TcpListener::bind(endpoint).await?;
         let _ = app.emit("veil-chat-ready", folder.display().to_string());
+        let mut sessions = tokio::task::JoinSet::new();
         loop {
-            let receive = async {
-                let mut connection = Connection::accept(&listener, &id, pin).await?;
-                let outcome = match connection.receive().await? {
-                    Packet::Message(message) => {
-                        connection.send(&Packet::Message("received".into())).await?;
-                        Outcome {
-                            kind: "message".into(),
-                            detail: message,
+            tokio::select! {
+                accepted = listener.accept(), if sessions.len() < 8 => {
+                    let (stream, _) = accepted?;
+                    let id = id.clone();
+                    let folder = folder.clone();
+                    let app = app.clone();
+                    sessions.spawn(async move {
+                        let receive = async {
+                            let mut connection = Connection::respond(stream, &id, pin).await?;
+                            let packet = tokio::time::timeout(
+                                std::time::Duration::from_secs(30), connection.receive()
+                            ).await??;
+                            let outcome = match packet {
+                                Packet::Message(message) => {
+                                    connection.send(&Packet::Message("received".into())).await?;
+                                    Outcome { kind: "message".into(), detail: message }
+                                }
+                                Packet::Start { name, size } => {
+                                    let (path, digest) = connection.receive_file_with_digest(
+                                        &folder, name, size, |_, _| {}
+                                    ).await?;
+                                    connection.send(&Packet::Message(file_receipt(&digest))).await?;
+                                    Outcome { kind: "file".into(), detail: path.display().to_string() }
+                                }
+                                _ => anyhow::bail!("Unexpected chat packet"),
+                            };
+                            Ok::<_, anyhow::Error>(outcome)
+                        }.await;
+                        match receive {
+                            Ok(outcome) => { let _ = app.emit("veil-chat-message", outcome); }
+                            Err(error) => { let _ = app.emit("veil-chat-error", error.to_string()); }
                         }
-                    }
-                    Packet::Start { name, size } => {
-                        let path = connection.receive_file(&folder, name, size).await?;
-                        connection
-                            .send(&Packet::Message("file verified".into()))
-                            .await?;
-                        Outcome {
-                            kind: "file".into(),
-                            detail: path.display().to_string(),
-                        }
-                    }
-                    _ => anyhow::bail!("Unexpected chat packet"),
-                };
-                Ok::<_, anyhow::Error>(outcome)
-            };
-            match receive.await {
-                Ok(outcome) => {
-                    let _ = app.emit("veil-chat-message", outcome);
+                    });
                 }
-                Err(error) => {
-                    let _ = app.emit("veil-chat-error", error.to_string());
-                }
+                _ = sessions.join_next(), if !sessions.is_empty() => {}
             }
         }
         #[allow(unreachable_code)]
@@ -371,8 +387,8 @@ async fn exchange(
                 }
                 Packet::Start { name, size } => {
                     anyhow::ensure!(!directory.is_empty(), "Choose a receive directory");
-                    let path = connection
-                        .receive_file_with_progress(
+                    let (path, digest) = connection
+                        .receive_file_with_digest(
                             Path::new(&directory),
                             name,
                             size,
@@ -382,7 +398,7 @@ async fn exchange(
                         )
                         .await?;
                     connection
-                        .send(&Packet::Message("file verified".into()))
+                        .send(&Packet::Message(file_receipt(&digest)))
                         .await?;
                     Outcome {
                         kind: "File received and verified".into(),
@@ -392,28 +408,36 @@ async fn exchange(
                 _ => anyhow::bail!("Unexpected packet"),
             }
         } else {
-            let mut connection = tokio::time::timeout(
+            let stream = tokio::time::timeout(
                 std::time::Duration::from_secs(4),
-                Connection::connect(&address, &id, pin),
+                tokio::net::TcpStream::connect(&address),
             )
             .await
             .map_err(|_| anyhow::anyhow!("DIRECT_UNAVAILABLE: connection timed out"))?
             .map_err(|e| anyhow::anyhow!("DIRECT_UNAVAILABLE: {e}"))?;
-            if mode == ExchangeMode::File {
-                connection
-                    .send_file_with_progress(Path::new(&file), |done, total| {
-                        let _ = app.emit("veil-progress", (done, total));
-                    })
-                    .await?;
+            // Authentication failures must never trigger connectivity fallback.
+            let mut connection = Connection::initiate(stream, &id, pin).await?;
+            let digest = if mode == ExchangeMode::File {
+                Some(
+                    connection
+                        .send_file_with_progress(Path::new(&file), |done, total| {
+                            let _ = app.emit("veil-progress", (done, total));
+                        })
+                        .await?,
+                )
             } else {
                 connection.send(&Packet::Message(message)).await?;
-            }
-            match connection.receive().await? {
-                Packet::Message(reply) => Outcome {
-                    kind: "Authenticated exchange completed".into(),
-                    detail: reply,
-                },
-                _ => anyhow::bail!("Unexpected response"),
+                None
+            };
+            check_receipt(connection.receive().await?, digest.as_ref())?;
+            Outcome {
+                kind: "Authenticated exchange completed".into(),
+                detail: if digest.is_some() {
+                    "file verified"
+                } else {
+                    "received"
+                }
+                .into(),
             }
         };
         Ok::<Outcome, anyhow::Error>(outcome)

@@ -1,6 +1,6 @@
 # Internet connectivity with AWS
 
-Veil 0.1.5 can try the existing authenticated TCP connection first. If that connection cannot complete its handshake, Veil uses WebRTC ICE. STUN gathers public address candidates. TURN relays the WebRTC data channel if direct ICE cannot connect. Veil's native authenticated protocol encrypts records before the data channel carries them. The signaling service exchanges session descriptions. It does not receive plaintext chat messages or files.
+Veil 0.1.5 can try the existing authenticated TCP connection first. If TCP establishment fails, Veil uses WebRTC ICE. Handshake and authentication failures are reported without fallback. STUN gathers public address candidates. TURN relays the WebRTC data channel if direct ICE cannot connect. Veil's native authenticated protocol encrypts records before the data channel carries them. The signaling service exchanges session descriptions. It does not receive plaintext chat messages or files.
 
 ## 1. Create the AWS instance
 
@@ -45,7 +45,7 @@ sudo systemctl status veil-signaling coturn nginx
 1. Install Veil 0.1.5 on both Windows devices. Connect them to their respective networks.
 2. On both computers open Settings, then Internet connection. Enter the same HTTPS endpoint and application access token. Select Enable internet connection.
 3. Open Pair a device on both computers. Exchange the current pairing codes and compare the fingerprints through a trusted channel. Select Pair and start receiving.
-4. Wait for Internet signaling ready on both computers. Send a message and a file in each direction. Veil first tries TCP, then ICE if the TCP handshake fails. The application reports Direct ICE or TURN relay after a successful internet transfer.
+4. Wait for Internet signaling ready on both computers. Send a message and a file in each direction. Veil first tries TCP, then ICE if TCP establishment fails. The application reports Direct ICE or TURN relay after a successful internet transfer.
 5. To test TURN explicitly, enable Force TURN relay for testing on both devices. Send a message and a file in each direction. Confirm the receiver displays the messages and the verified files.
 6. Disable Force TURN relay after the test. This restores automatic path selection.
 

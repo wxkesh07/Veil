@@ -1,4 +1,5 @@
 """Exercise two real CLI processes with separate OS-keyring identity profiles."""
+import concurrent.futures
 import pathlib
 import socket
 import subprocess
@@ -12,6 +13,13 @@ alice, bob = "demo-a-" + suffix, "demo-b-" + suffix
 
 def run(*args):
     return subprocess.check_output([engine, *args], text=True, timeout=30).strip()
+
+race_profile = "race-" + suffix
+with concurrent.futures.ThreadPoolExecutor(max_workers=12) as executor:
+    pins = list(executor.map(lambda _: run("identity", race_profile), range(12)))
+assert len(set(pins)) == 1 and len(pins[0]) == 64
+assert run("identity", race_profile) == pins[0]
+print("Concurrent first-time identity creation passed (12 processes).")
 
 ap, bp = run("identity", alice), run("identity", bob)
 assert len(ap) == len(bp) == 64 and ap != bp

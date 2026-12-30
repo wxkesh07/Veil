@@ -22,6 +22,23 @@ pub fn parse_pin(pin: &str) -> Result<[u8; 32]> {
         .try_into()
         .map_err(|_| anyhow::anyhow!("fingerprint must be 64 hex characters"))
 }
+pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
+
+pub fn file_receipt(digest: &[u8; 32]) -> String {
+    format!("file verified:{}", hex::encode(digest))
+}
+
+pub fn check_receipt(packet: Packet, digest: Option<&[u8; 32]>) -> Result<()> {
+    let expected = digest
+        .map(file_receipt)
+        .unwrap_or_else(|| "received".into());
+    ensure!(
+        matches!(packet, Packet::Message(ref message) if *message == expected),
+        "unexpected peer receipt"
+    );
+    Ok(())
+}
+
 pub struct Connection<S = TcpStream> {
     stream: S,
     session: Session,
@@ -41,29 +58,37 @@ impl Connection {
 }
 impl<S: AsyncReadExt + AsyncWriteExt + Unpin> Connection<S> {
     pub async fn initiate(mut stream: S, id: &Identity, peer: [u8; 32]) -> Result<Self> {
-        let (pending, hello) = Pending::start(id, peer)?;
-        write(&mut stream, &hello).await?;
-        let reply = read(&mut stream).await?;
-        let session = pending.finish(&reply)?;
-        let mut connection = Self { stream, session };
-        connection.send_raw(b"initiator confirmation").await?;
-        ensure!(
-            connection.receive_raw().await? == b"responder confirmation",
-            "invalid confirmation"
-        );
-        Ok(connection)
+        timeout(HANDSHAKE_TIMEOUT, async move {
+            let (pending, hello) = Pending::start(id, peer)?;
+            write(&mut stream, &hello).await?;
+            let reply = read(&mut stream).await?;
+            let session = pending.finish(&reply)?;
+            let mut connection = Self { stream, session };
+            connection.send_raw(b"initiator confirmation").await?;
+            ensure!(
+                connection.receive_raw().await? == b"responder confirmation",
+                "invalid confirmation"
+            );
+            Ok(connection)
+        })
+        .await
+        .map_err(|_| anyhow::anyhow!("handshake timed out"))?
     }
     pub async fn respond(mut stream: S, id: &Identity, peer: [u8; 32]) -> Result<Self> {
-        let hello = read(&mut stream).await?;
-        let (session, reply) = respond(id, peer, &hello)?;
-        write(&mut stream, &reply).await?;
-        let mut connection = Self { stream, session };
-        ensure!(
-            connection.receive_raw().await? == b"initiator confirmation",
-            "invalid confirmation"
-        );
-        connection.send_raw(b"responder confirmation").await?;
-        Ok(connection)
+        timeout(HANDSHAKE_TIMEOUT, async move {
+            let hello = read(&mut stream).await?;
+            let (session, reply) = respond(id, peer, &hello)?;
+            write(&mut stream, &reply).await?;
+            let mut connection = Self { stream, session };
+            ensure!(
+                connection.receive_raw().await? == b"initiator confirmation",
+                "invalid confirmation"
+            );
+            connection.send_raw(b"responder confirmation").await?;
+            Ok(connection)
+        })
+        .await
+        .map_err(|_| anyhow::anyhow!("handshake timed out"))?
     }
     async fn send_raw(&mut self, bytes: &[u8]) -> Result<()> {
         let record = self.session.seal(bytes)?;
@@ -80,13 +105,15 @@ impl<S: AsyncReadExt + AsyncWriteExt + Unpin> Connection<S> {
         Ok(serde_json::from_slice(&self.receive_raw().await?)?)
     }
     pub async fn send_file(&mut self, path: &Path) -> Result<()> {
-        self.send_file_with_progress(path, |_, _| {}).await
+        self.send_file_with_progress(path, |_, _| {})
+            .await
+            .map(|_| ())
     }
     pub async fn send_file_with_progress(
         &mut self,
         path: &Path,
         mut progress: impl FnMut(u64, u64),
-    ) -> Result<()> {
+    ) -> Result<[u8; 32]> {
         let name = path
             .file_name()
             .and_then(|s| s.to_str())
@@ -114,10 +141,9 @@ impl<S: AsyncReadExt + AsyncWriteExt + Unpin> Connection<S> {
             progress(size - remaining, size);
             index += 1;
         }
-        self.send(&Packet::End {
-            digest: hash.finalize().into(),
-        })
-        .await
+        let digest = hash.finalize().into();
+        self.send(&Packet::End { digest }).await?;
+        Ok(digest)
     }
     pub async fn receive_file(
         &mut self,
@@ -133,8 +159,19 @@ impl<S: AsyncReadExt + AsyncWriteExt + Unpin> Connection<S> {
         directory: &Path,
         name: String,
         size: u64,
-        mut progress: impl FnMut(u64, u64),
+        progress: impl FnMut(u64, u64),
     ) -> Result<PathBuf> {
+        self.receive_file_with_digest(directory, name, size, progress)
+            .await
+            .map(|(path, _)| path)
+    }
+    pub async fn receive_file_with_digest(
+        &mut self,
+        directory: &Path,
+        name: String,
+        size: u64,
+        mut progress: impl FnMut(u64, u64),
+    ) -> Result<(PathBuf, [u8; 32])> {
         validate_name(&name)?;
         ensure!(size <= MAX_FILE, "file exceeds size limit");
         let temp = tempfile::NamedTempFile::new_in(directory)?;
@@ -168,7 +205,7 @@ impl<S: AsyncReadExt + AsyncWriteExt + Unpin> Connection<S> {
                     drop(file);
                     let target = directory.join(name);
                     temp.persist_noclobber(&target)?;
-                    return Ok(target);
+                    return Ok((target, digest));
                 }
                 Packet::Cancel => anyhow::bail!("transfer cancelled"),
                 _ => anyhow::bail!("unexpected transfer packet"),

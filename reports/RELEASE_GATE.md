@@ -25,3 +25,12 @@ The build is suitable for a measured academic localhost demonstration, subject t
 ## GitHub Actions evidence
 
 Commit cb7c745 passed [Windows CI](https://github.com/wxkesh07/Veil/actions/runs/52328392994) (Rust tests, fmt, Clippy, frontend and desktop check) and [dependency/security/fuzz checks](https://github.com/wxkesh07/Veil/actions/runs/52328392977) (Cargo Audit, Cargo Deny and AddressSanitizer wire fuzzing). Fuzzing completed 2,174,106 executions in 31 seconds without reported crashes. Initial checkout failed because the CI repository was initialized without its SHA-256 object format; exact commit checkout resolved it. The initial fuzz job then selected stable Rust; explicitly selecting nightly resolved this without removing sanitizers.
+
+## Audit hardening release candidate
+
+Local release workspace: 17 tests passed. Native Windows GNU cross-target
+checking and Clippy passed, and both Rust dependency lockfiles passed Cargo
+Audit. The frontend build, provider simulation tests and concurrent identity
+creation test passed. Windows CI, an installer built from the hardened
+revision, physical LAN and live cross-network/forced TURN evidence remain
+pending. Both peers must use the updated receipt implementation.

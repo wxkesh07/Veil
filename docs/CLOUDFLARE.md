@@ -50,7 +50,7 @@ You can also add these three secrets in **Workers & Pages > veil-signaling > Set
 2. Open **Settings > Internet connection** on both computers.
 3. Enter the Worker HTTPS URL and the application access token. Select **Enable internet connection**. Veil requests and validates temporary TURN credentials. A successful credential check confirms configuration. It does not prove a working relay allocation.
 4. Open **Pair a device**. Exchange the current pairing codes and confirm the peer fingerprints through a trusted channel. Select **Pair and start receiving** on both devices.
-5. Wait for the internet signaling status. Send a message and a file in each direction. Veil tries direct TCP first, then uses ICE if that handshake fails.
+5. Wait for the internet signaling status. Send a message and a file in each direction. Veil tries direct TCP first, then uses ICE if TCP establishment fails. Authentication failures are reported without fallback.
 6. Enable **Force TURN relay for testing** on both devices. Send another message and file in each direction. Check that the sender reports **TURN relay** and that the receiver receives the correct content. Disable the test option when finished.
 
 Keep both applications open. The pairing codes and credentials remain in the current session. The service expires undelivered signaling descriptions after 90 seconds and does not store chat messages for offline delivery.
