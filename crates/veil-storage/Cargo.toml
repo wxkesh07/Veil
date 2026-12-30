@@ -8,3 +8,4 @@ anyhow.workspace = true
 zeroize.workspace = true
 veil-crypto = {path = "../veil-crypto", version = "=0.1.0"}
 keyring = {version = "=3.6.3", features = ["windows-native", "apple-native", "linux-native"]}
+directories = "6"

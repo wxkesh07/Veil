@@ -389,5 +389,47 @@
       "Unsigned installer; installation/uninstall cycle not exercised"
     ],
     "verified_acceptance_criteria": 3
+  },
+  {
+    "id": "V-14",
+    "description": "Audit hardening",
+    "dependencies": [
+      "V-07",
+      "V-08"
+    ],
+    "priority": "mandatory",
+    "acceptance_criteria": [
+      "Bound handshake and desktop listener work",
+      "Serialize identity creation",
+      "Validate authenticated message and digest receipts",
+      "Separate authentication errors from connection fallback",
+      "Verify Windows runtime and physical network behavior"
+    ],
+    "status": "BLOCKED",
+    "implementation_files": [
+      "crates/veil-core/src/lib.rs",
+      "crates/veil-storage/src/lib.rs",
+      "apps/desktop/src-tauri/src/main.rs",
+      "apps/cli/src/main.rs"
+    ],
+    "verification_commands": [
+      "cargo test --locked --release --workspace",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo check --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --target x86_64-pc-windows-gnu",
+      "python3 scripts/process_test.py target/debug/veil-cli",
+      "cargo audit --file apps/desktop/src-tauri/Cargo.lock"
+    ],
+    "actual_verification_results": [
+      "Linux release workspace tests passed",
+      "Root Clippy and Windows GNU desktop cross-target Clippy/check passed",
+      "Independent CLI processes exchanged messages and files",
+      "Twelve concurrent first identity creations returned the same fingerprint",
+      "Cargo Audit passed for root and desktop lockfiles against 1711 loaded advisories"
+    ],
+    "remaining_limitations": [
+      "Windows runtime, physical LAN and cross-network verification remain pending",
+      "File receipt format changed; update both peers together"
+    ],
+    "verified_acceptance_criteria": 4
   }
 ]

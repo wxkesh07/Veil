@@ -1,6 +1,6 @@
 # Metered Open Relay and Realtime setup
 
-Veil 0.1.7 supports Metered Realtime as its managed signaling service. Metered injects Open Relay TURN credentials when the app connects. Veil tries the existing TCP connection first and uses WebRTC ICE when the TCP handshake fails. The native Veil authenticated protocol operates over the WebRTC data channel.
+Veil 0.1.7 supports Metered Realtime as its managed signaling service. Metered injects Open Relay TURN credentials when the app connects. Veil tries the existing TCP connection first and uses WebRTC ICE when TCP establishment fails. Authentication failures are reported without fallback. The native Veil authenticated protocol operates over the WebRTC data channel.
 
 ## 1. Create a free Metered account
 
@@ -24,7 +24,7 @@ The key allows any holder to use its configured channel permissions and TURN quo
 
 ## 3. Configure Veil on both devices
 
-1. Install **Veil v0.1.7** on both Windows computers.
+1. Install the **same Veil release** on both Windows computers.
 2. Open **Settings > Internet connection**.
 3. Select **Metered Open Relay + Realtime**. Paste the same publishable key into both applications.
 4. Select **Enable internet connection**. Veil connects to the Realtime service and checks its TURN credentials. This credential check does not allocate a relay connection.

@@ -48,3 +48,25 @@ Initial GNU compiler selection failed due to PATH and missing dlltool. Explicit 
 ## GitHub Actions evidence
 
 Commit cb7c745 passed [Windows CI](https://github.com/wxkesh07/Veil/actions/runs/52328392994) (Rust tests, fmt, Clippy, frontend and desktop check) and [dependency/security/fuzz checks](https://github.com/wxkesh07/Veil/actions/runs/52328392977) (Cargo Audit, Cargo Deny and AddressSanitizer wire fuzzing). Fuzzing completed 2,174,106 executions in 31 seconds without reported crashes. Initial checkout failed because the CI repository was initialized without its SHA-256 object format; exact commit checkout resolved it. The initial fuzz job then selected stable Rust; explicitly selecting nightly resolved this without removing sanitizers.
+
+## Local audit hardening work
+
+Added receipt validation, digest-bound file receipts, handshake deadlines,
+bounded desktop listener concurrency and a cross-process identity creation
+lock. The new receipt format requires both peers to be updated. Physical LAN
+and cross-network tests remain pending. See the current local verification
+entry in reports/TASKS.json before treating these changes as release evidence.
+
+Local Linux release workspace tests passed (17 tests). Root Clippy and
+Windows GNU cross-target desktop check and Clippy passed. A separate-process
+CLI test passed for messaging and empty, small and chunked files. Twelve
+concurrent identity creations returned the same fingerprint. Windows runtime
+and physical network tests were not performed for these changes.
+Cargo Audit passed for both lockfiles against 1,711 loaded advisories.
+
+Final local validation: production TypeScript/Vite build passed; 2 Metered
+signaling tests, 2 Python signaling tests, the Cloudflare Worker test and
+Wrangler deployment dry-run passed. The durable 12-process keyring race
+regression and CLI message/file process test passed locally. Windows CI now
+includes that process test. No live provider was contacted for network
+verification.

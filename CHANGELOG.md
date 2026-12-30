@@ -1,4 +1,11 @@
 # Changelog
+## 0.1.8 (release candidate)
+- Bound the complete handshake and handle concurrent desktop TCP sessions.
+- Serialize first-time identity creation across processes.
+- Validate authenticated message receipts and bind file receipts to SHA-256. Update both peers together.
+- Report handshake failures without falling back to ICE.
+- Physical LAN and cross-network verification remain pending.
+
 ## 0.1.7
 - Add Metered Realtime signaling and Open Relay TURN credential injection.
 - Use one publishable key for setup. Derive a signaling channel from the existing pairing codes.

@@ -17,3 +17,17 @@ sequenceDiagram
 ```
 
 Handshake messages and application packet structures use UTF-8 JSON in bounded frames. Cryptographic binary fields are byte arrays. The wire record is an 8-byte sequence number followed by AES-GCM ciphertext and its 16-byte tag. The sequence is authenticated as associated data. Direction-specific keys use distinct HKDF labels, and the handshake uses a domain prefix. Connections are single exchanges in the CLI/desktop MVP.
+
+## File receipts and connection limits
+
+After verifying the complete file digest and persisting the file, the receiver
+returns an authenticated message of the form `file verified:<lowercase SHA-256 hex>`.
+The sender compares it with the digest computed while sending. Message
+exchanges require the exact authenticated receipt `received`. Older peers
+that return only `file verified` do not satisfy the new file receipt check.
+Update both peers together.
+
+Handshake reads and writes have a 20-second overall deadline. The desktop
+TCP listener handles up to eight concurrent sessions and cancels them when
+the listener stops. Direct connection failures can trigger internet fallback
+when enabled. Authentication failures are surfaced to the user.

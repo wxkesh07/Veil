@@ -1,5 +1,9 @@
 name: Build Windows installer artifact
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/audit-hardening
 jobs:
   package:
     runs-on: windows-latest
@@ -26,7 +30,36 @@ jobs:
           run_install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri build --target x86_64-pc-windows-msvc
+      - name: Smoke-test Windows desktop executable
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Resolve-Path 'src-tauri/target/x86_64-pc-windows-msvc/release/veil-desktop.exe'
+          $app = Start-Process -FilePath $exe -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            $app.Refresh()
+            if ($app.HasExited) { throw "Veil exited during Windows startup (code $($app.ExitCode))" }
+          } finally {
+            if (-not $app.HasExited) {
+              Stop-Process -Id $app.Id -Force
+            }
+          }
+      - name: Generate installer checksums
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
+          $installers = @(Get-ChildItem $dir -Filter '*.exe')
+          if ($installers.Count -eq 0) { throw 'No installer produced' }
+          $installers | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)" | Set-Content -Encoding ascii ($_.FullName + '.sha256')
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Veil-Windows-x64
-          path: apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          path: |
+            apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.sha256

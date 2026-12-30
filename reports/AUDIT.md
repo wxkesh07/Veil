@@ -4,8 +4,10 @@ The experimental protocol has no independent professional audit.
 | Severity | Observation | Status |
 | --- | --- | --- |
 | MEDIUM | Experimental handshake composition lacks independent review and formal proof | Open |
-| MEDIUM | Concurrent first-time keyring creation of same profile has no cross-process lock | Open |
-| MEDIUM | Remote peer can deny service to single-exchange listener | Bounded frames and deadlines mitigate; residual open |
+| MEDIUM | Concurrent first-time keyring creation of same profile | Fixed locally with an OS file lock; Windows runtime verification pending |
+| MEDIUM | Remote peer can deny service to single-exchange listener | 20-second handshake deadline and eight concurrent desktop sessions mitigate; residual denial-of-service risk remains |
+| MEDIUM | File acknowledgments previously accepted generic replies | Fixed locally by validating exact authenticated receipts and file digest |
+| MEDIUM | Direct handshake errors previously triggered ICE fallback | Fixed locally by limiting fallback to TCP establishment errors |
 | LOW | Abrupt process death can leave partial temporary file | Open |
 | LOW | Addresses, timing and size metadata exposed | Open |
 | INFO | Signed transcript binds both identity pins, ephemeral KEM key and ciphertext | Implemented |

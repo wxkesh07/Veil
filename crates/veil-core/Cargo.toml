@@ -17,6 +17,7 @@ veil-transport = {path = "../veil-transport", version = "=0.1.0"}
 veil-transfer = {path = "../veil-transfer", version = "=0.1.0"}
 veil-storage = {path = "../veil-storage", version = "=0.1.0"}
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 criterion = "0.7"
 [[bench]]
 name = "network"
